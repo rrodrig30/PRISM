@@ -1,0 +1,230 @@
+<div class="viewer-3d" x-data="{
+    renderMode: '{{ render_mode|default('volume') }}',
+    opacity: {{ opacity|default(0.8) }},
+    threshold: {{ threshold|default(50) }},
+    rotationEnabled: false,
+    overlayEnabled: false,
+    visibleStructures: {{ visible_structures|default([])|tojson }}
+}">
+    <!-- VTK.js Render Container -->
+    <div id="viewer3d-container"
+         class="viewer3d-container"
+         role="img"
+         aria-label="3D volume visualization"
+         tabindex="0">
+        <!-- Loading indicator -->
+        <div class="viewer3d-loading" id="viewer3d-loading">
+            <svg class="loading-spinner" width="60" height="60" viewBox="0 0 50 50" aria-hidden="true">
+                <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-width="4"></circle>
+            </svg>
+            <p>Initializing 3D renderer...</p>
+        </div>
+    </div>
+
+    <!-- 3D Controls -->
+    <div class="viewer-controls-bottom">
+        <!-- Render Mode Selector -->
+        <div class="control-group">
+            <label class="control-label">Render Mode</label>
+            <div class="render-mode-selector" role="radiogroup" aria-label="Select render mode">
+                <button class="mode-option"
+                        :class="{ 'active': renderMode === 'volume' }"
+                        @click="renderMode = 'volume'; updateRenderMode()"
+                        role="radio"
+                        :aria-checked="(renderMode === 'volume').toString()">
+                    <svg class="mode-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                    <span>Volume</span>
+                </button>
+                <button class="mode-option"
+                        :class="{ 'active': renderMode === 'surface' }"
+                        @click="renderMode = 'surface'; updateRenderMode()"
+                        role="radio"
+                        :aria-checked="(renderMode === 'surface').toString()">
+                    <svg class="mode-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                    </svg>
+                    <span>Surface</span>
+                </button>
+                <button class="mode-option"
+                        :class="{ 'active': renderMode === 'mip' }"
+                        @click="renderMode = 'mip'; updateRenderMode()"
+                        role="radio"
+                        :aria-checked="(renderMode === 'mip').toString()">
+                    <svg class="mode-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                    <span>MIP</span>
+                </button>
+                <button class="mode-option"
+                        :class="{ 'active': renderMode === 'mpr' }"
+                        @click="renderMode = 'mpr'; updateRenderMode()"
+                        role="radio"
+                        :aria-checked="(renderMode === 'mpr').toString()">
+                    <svg class="mode-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    <span>MPR</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Camera Presets -->
+        <div class="control-group">
+            <label class="control-label">Camera View</label>
+            <div class="camera-presets">
+                <button class="preset-button" @click="setCameraView('anterior')" title="Anterior view">Anterior</button>
+                <button class="preset-button" @click="setCameraView('posterior')" title="Posterior view">Posterior</button>
+                <button class="preset-button" @click="setCameraView('left')" title="Left lateral view">Left</button>
+                <button class="preset-button" @click="setCameraView('right')" title="Right lateral view">Right</button>
+                <button class="preset-button" @click="setCameraView('superior')" title="Superior view">Superior</button>
+                <button class="preset-button" @click="setCameraView('inferior')" title="Inferior view">Inferior</button>
+            </div>
+        </div>
+
+        <!-- Opacity Control -->
+        <div class="control-group">
+            <label class="control-row">
+                <span class="control-label">Opacity:</span>
+                <input type="range"
+                       class="control-slider"
+                       min="0"
+                       max="1"
+                       step="0.05"
+                       x-model="opacity"
+                       @input="updateOpacity()"
+                       aria-label="Volume opacity">
+                <span class="control-value" x-text="(opacity * 100).toFixed(0) + '%'">80%</span>
+            </label>
+        </div>
+
+        <!-- Threshold Control -->
+        <div class="control-group" x-show="renderMode === 'surface'" x-cloak>
+            <label class="control-row">
+                <span class="control-label">Threshold:</span>
+                <input type="range"
+                       class="control-slider"
+                       min="-200"
+                       max="400"
+                       step="10"
+                       x-model="threshold"
+                       @input="updateThreshold()"
+                       aria-label="Surface extraction threshold">
+                <span class="control-value" x-text="threshold + ' HU'">50 HU</span>
+            </label>
+        </div>
+
+        <!-- Structure Visibility -->
+        {% if segmentation_labels %}
+        <div class="control-group">
+            <details class="control-details">
+                <summary class="control-summary">Structure Visibility</summary>
+                <div class="structure-list">
+                    {% for label_id, label_name in segmentation_labels.items() %}
+                    <label class="structure-item">
+                        <input type="checkbox"
+                               class="structure-checkbox"
+                               value="{{ label_id }}"
+                               x-model="visibleStructures"
+                               @change="updateStructureVisibility()"
+                               checked>
+                        <span class="structure-color" style="background-color: {{ label_colors.get(label_id, '#888888') }};"></span>
+                        <span class="structure-name">{{ label_name|replace('_', ' ')|title }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+        {% endif %}
+
+        <!-- Overlay Toggle -->
+        <div class="control-group">
+            <label class="control-checkbox">
+                <input type="checkbox" x-model="overlayEnabled" @change="toggleOverlay()">
+                <span>Show Phase Overlay</span>
+            </label>
+        </div>
+
+        <!-- Rotation Control -->
+        <div class="control-group">
+            <label class="control-checkbox">
+                <input type="checkbox" x-model="rotationEnabled" @change="toggleRotation()">
+                <span>Continuous Rotation</span>
+            </label>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="control-group control-actions">
+            <button class="button button-secondary button-sm"
+                    @click="captureSnapshot()"
+                    aria-label="Capture 3D view snapshot">
+                <svg class="button-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+                Snapshot
+            </button>
+            <button class="button button-secondary button-sm"
+                    @click="resetCamera()"
+                    aria-label="Reset camera to default view">
+                <svg class="button-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                Reset View
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateRenderMode() {
+        // Implemented in viewer3d.js
+        // Changes between volume/surface/MIP/MPR rendering
+    }
+
+    function setCameraView(preset) {
+        // Implemented in viewer3d.js
+        // Sets camera to anatomical preset position
+    }
+
+    function updateOpacity() {
+        // Implemented in viewer3d.js
+        // Adjusts volume rendering opacity
+    }
+
+    function updateThreshold() {
+        // Implemented in viewer3d.js
+        // Changes surface extraction threshold
+    }
+
+    function updateStructureVisibility() {
+        // Implemented in viewer3d.js
+        // Shows/hides segmented structures
+    }
+
+    function toggleOverlay() {
+        // Implemented in viewer3d.js
+        // Toggles phase overlay on 3D volume
+    }
+
+    function toggleRotation() {
+        // Implemented in viewer3d.js
+        // Starts/stops continuous rotation animation
+    }
+
+    function captureSnapshot() {
+        // Implemented in viewer3d.js
+        // Captures current 3D view as PNG
+    }
+
+    function resetCamera() {
+        // Implemented in viewer3d.js
+        // Resets camera to default position
+    }
+</script>

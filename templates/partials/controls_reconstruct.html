@@ -1,0 +1,260 @@
+<div class="controls-panel" x-data="{
+    renderMode: '{{ render_mode|default('volume') }}',
+    overlayEnabled: true,
+    exportFormat: 'nifti',
+    exportDescription: ''
+}">
+    <header class="controls-header">
+        <h2 class="controls-title">Stage 6: 3D Reconstruction</h2>
+        <p class="controls-description">Visualize and export final results</p>
+    </header>
+
+    <!-- Render Mode Selection -->
+    <section class="control-section">
+        <h3 class="section-heading">Rendering Mode</h3>
+        <div class="render-mode-grid" role="radiogroup" aria-label="Select rendering mode">
+            <label class="render-card">
+                <input type="radio" name="render_mode" value="volume" x-model="renderMode" @change="updateRenderMode()" checked>
+                <div class="render-card-content">
+                    <svg class="render-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    </svg>
+                    <h4 class="render-title">Volume Rendering</h4>
+                    <p class="render-description">Ray-cast volume with transfer functions</p>
+                </div>
+            </label>
+            <label class="render-card">
+                <input type="radio" name="render_mode" value="surface" x-model="renderMode" @change="updateRenderMode()">
+                <div class="render-card-content">
+                    <svg class="render-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                    </svg>
+                    <h4 class="render-title">Surface Rendering</h4>
+                    <p class="render-description">Marching cubes isosurface extraction</p>
+                </div>
+            </label>
+            <label class="render-card">
+                <input type="radio" name="render_mode" value="mip" x-model="renderMode" @change="updateRenderMode()">
+                <div class="render-card-content">
+                    <svg class="render-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                    <h4 class="render-title">MIP</h4>
+                    <p class="render-description">Maximum intensity projection</p>
+                </div>
+            </label>
+            <label class="render-card">
+                <input type="radio" name="render_mode" value="mpr" x-model="renderMode" @change="updateRenderMode()">
+                <div class="render-card-content">
+                    <svg class="render-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    <h4 class="render-title">MPR</h4>
+                    <p class="render-description">Multi-planar reconstruction</p>
+                </div>
+            </label>
+        </div>
+    </section>
+
+    <!-- Structure Visibility -->
+    {% if segmentation_labels %}
+    <section class="control-section">
+        <h3 class="section-heading">Structure Visibility</h3>
+        <div class="structure-checklist">
+            {% for label_id, label_name in segmentation_labels.items() %}
+            <label class="structure-checkbox-item">
+                <input type="checkbox" value="{{ label_id }}" checked @change="updateStructureVisibility()">
+                <span class="structure-indicator" style="background-color: {{ label_colors.get(label_id, '#888888') }};"></span>
+                <span class="structure-label">{{ label_name|replace('_', ' ')|title }}</span>
+            </label>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Overlay Controls -->
+    <section class="control-section">
+        <h3 class="section-heading">Phase Overlay</h3>
+        <label class="control-checkbox">
+            <input type="checkbox" x-model="overlayEnabled" @change="toggleOverlay()">
+            <span>Show Phase Subtraction Overlay</span>
+        </label>
+        <p class="control-hint">Displays arterial (red) and venous (blue) enhancement on 3D volume</p>
+    </section>
+
+    <!-- Rendering Parameters -->
+    <section class="control-section">
+        <h3 class="section-heading">Rendering Parameters</h3>
+        <div class="control-row">
+            <label class="control-label">Opacity:</label>
+            <input type="range" class="control-slider" min="0" max="1" step="0.05" value="0.8" @input="updateOpacity($event)">
+            <span class="control-value">80%</span>
+        </div>
+        <div class="control-row" x-show="renderMode === 'surface'" x-cloak>
+            <label class="control-label">Threshold (HU):</label>
+            <input type="range" class="control-slider" min="-200" max="400" step="10" value="50" @input="updateThreshold($event)">
+            <span class="control-value">50</span>
+        </div>
+    </section>
+
+    <!-- Snapshot -->
+    <section class="control-section">
+        <h3 class="section-heading">Capture Snapshot</h3>
+        <button class="button button-secondary button-block"
+                @click="captureSnapshot()"
+                aria-label="Capture current 3D view as PNG">
+            <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            Save Snapshot (PNG)
+        </button>
+    </section>
+
+    <!-- Export -->
+    <section class="control-section">
+        <h3 class="section-heading">Export Results</h3>
+        <p class="section-description">Export processed volumes and masks for further analysis</p>
+
+        <div class="control-row">
+            <label class="control-label">Export Format:</label>
+            <select class="control-select" x-model="exportFormat">
+                <option value="nifti">NIFTI (.nii.gz)</option>
+                <option value="vtk">VTK Mesh (.vtk)</option>
+                <option value="stl">STL Surface (.stl)</option>
+                <option value="dicom">DICOM-SEG</option>
+            </select>
+        </div>
+
+        <div class="control-row">
+            <label class="control-label" for="export-description">Description (optional):</label>
+            <textarea id="export-description"
+                      class="control-textarea"
+                      x-model="exportDescription"
+                      placeholder="Enter export description..."
+                      rows="3"
+                      maxlength="200"
+                      aria-label="Export description"></textarea>
+            <span class="character-count" x-text="`${exportDescription.length}/200`">0/200</span>
+        </div>
+
+        <!-- Export Options -->
+        <details class="control-details">
+            <summary class="control-summary">Export Options</summary>
+            <div class="export-options">
+                <label class="option-checkbox">
+                    <input type="checkbox" name="export_all_phases" checked>
+                    <span>Export all contrast phases</span>
+                </label>
+                <label class="option-checkbox">
+                    <input type="checkbox" name="export_segmentation" checked>
+                    <span>Include segmentation mask</span>
+                </label>
+                <label class="option-checkbox">
+                    <input type="checkbox" name="export_subtraction">
+                    <span>Include subtraction maps</span>
+                </label>
+                <label class="option-checkbox">
+                    <input type="checkbox" name="deidentify">
+                    <span>De-identify patient information</span>
+                </label>
+            </div>
+        </details>
+
+        <button class="button button-success button-block"
+                hx-post="/api/study/export"
+                :hx-vals="JSON.stringify({format: exportFormat, description: exportDescription})"
+                hx-include="[name^='export_'], [name='deidentify']"
+                aria-label="Export study data">
+            <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Export Study
+        </button>
+    </section>
+
+    <!-- Export History -->
+    {% if export_history %}
+    <section class="control-section">
+        <h3 class="section-heading">Recent Exports</h3>
+        <ul class="export-list">
+            {% for export in export_history[:5] %}
+            <li class="export-item">
+                <div class="export-info">
+                    <span class="export-format-badge">{{ export.format|upper }}</span>
+                    <span class="export-name">{{ export.filename }}</span>
+                    <span class="export-date">{{ export.created_at }}</span>
+                </div>
+                <a href="/api/study/download/{{ export.id }}" class="button button-secondary button-sm" download>
+                    <svg class="button-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    Download
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <!-- Pipeline Complete -->
+    <section class="control-section">
+        <div class="completion-message">
+            <svg class="completion-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <h3 class="completion-title">Pipeline Complete</h3>
+            <p class="completion-text">All six stages of the RITE-NOW pipeline have been successfully completed. You can now export your results or start a new study.</p>
+        </div>
+
+        <div class="control-actions">
+            <button class="button button-primary button-block"
+                    hx-post="/api/study/new"
+                    hx-target="body"
+                    hx-swap="innerHTML"
+                    aria-label="Start new study">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                Start New Study
+            </button>
+        </div>
+    </section>
+</div>
+
+<script>
+    function updateRenderMode() {
+        window.dispatchEvent(new CustomEvent('renderModeChange', {
+            detail: { mode: this.renderMode }
+        }));
+    }
+
+    function updateStructureVisibility() {
+        // Implemented in viewer3d.js
+    }
+
+    function toggleOverlay() {
+        // Implemented in viewer3d.js
+    }
+
+    function updateOpacity(event) {
+        // Implemented in viewer3d.js
+    }
+
+    function updateThreshold(event) {
+        // Implemented in viewer3d.js
+    }
+
+    function captureSnapshot() {
+        // Implemented in viewer3d.js
+    }
+</script>

@@ -1,0 +1,236 @@
+<div class="controls-panel" x-data="{
+    registrationMethod: '{{ registration_method|default('deformable') }}',
+    overlayMode: '{{ overlay_mode|default('dual') }}',
+    processing: false
+}">
+    <header class="controls-header">
+        <h2 class="controls-title">Stage 5: Register & Subtract</h2>
+        <p class="controls-description">Align contrast phases and compute digital subtraction with color overlay</p>
+    </header>
+
+    <!-- Registration Method Selection -->
+    <section class="control-section">
+        <h3 class="section-heading">Registration Method</h3>
+        <p class="section-description">Registration aligns contrast phases to the noncontrast baseline</p>
+
+        <div class="method-selector" role="radiogroup" aria-label="Select registration method">
+            <label class="method-option">
+                <input type="radio" name="reg_method" value="rigid" x-model="registrationMethod">
+                <div class="method-card">
+                    <h4 class="method-name">Rigid</h4>
+                    <p class="method-description">Translation and rotation only. Fastest, suitable for minimal patient motion.</p>
+                    <span class="method-badge">Fast (~10s)</span>
+                </div>
+            </label>
+            <label class="method-option">
+                <input type="radio" name="reg_method" value="affine" x-model="registrationMethod">
+                <div class="method-card">
+                    <h4 class="method-name">Affine</h4>
+                    <p class="method-description">Adds scaling and shear. Better for moderate motion and breathing artifacts.</p>
+                    <span class="method-badge">Moderate (~20s)</span>
+                </div>
+            </label>
+            <label class="method-option">
+                <input type="radio" name="reg_method" value="deformable" x-model="registrationMethod" checked>
+                <div class="method-card">
+                    <h4 class="method-name">Deformable (B-Spline)</h4>
+                    <p class="method-description">Local tissue deformation. Best alignment for kidney and tumor boundaries.</p>
+                    <span class="method-badge method-badge-recommended">Recommended (~40s)</span>
+                </div>
+            </label>
+        </div>
+    </section>
+
+    <!-- Registration Progress -->
+    {% if processing %}
+    <section class="control-section">
+        <h3 class="section-heading">Registration Progress</h3>
+        {% for phase in ['arterial', 'venous'] %}
+        <div class="phase-progress">
+            <span class="phase-label">{{ phase|capitalize }} Phase:</span>
+            <div id="progress-{{ phase }}" class="progress-inline">
+                {% include 'components/progress_bar.html' %}
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <!-- Registration Results -->
+    {% if registration_complete %}
+    <section class="control-section">
+        <h3 class="section-heading">Registration Complete</h3>
+
+        {% if skipped_phases %}
+        <div class="warning-message" role="alert">
+            <svg class="warning-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>{{ registration_results|length }} of {{ registration_results|length + skipped_phases|length }} contrast phases registered.
+            Skipped: {{ skipped_phases|join(', ') }} (shape mismatch with baseline).</span>
+        </div>
+        {% else %}
+        <div class="success-message">
+            <svg class="success-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>All phases successfully registered to noncontrast baseline.</span>
+        </div>
+        {% endif %}
+
+        <table class="results-table">
+            <thead>
+                <tr>
+                    <th scope="col">Phase</th>
+                    <th scope="col">Method</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for phase, result in registration_results.items() %}
+                <tr>
+                    <td><span class="phase-badge phase-badge-{{ phase }}">{{ phase|capitalize }}</span></td>
+                    <td>{{ result.method|capitalize }}</td>
+                    <td>{{ result.time|round(1) }}s</td>
+                    <td><span class="status-badge status-success">Complete</span></td>
+                </tr>
+                {% endfor %}
+                {% for phase in skipped_phases %}
+                <tr>
+                    <td><span class="phase-badge phase-badge-{{ phase }}">{{ phase|capitalize }}</span></td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td><span class="status-badge status-warning">Skipped</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+
+    <!-- Subtraction Controls -->
+    {% if registration_complete %}
+    <section class="control-section">
+        <h3 class="section-heading">Digital Subtraction</h3>
+        <p class="section-description">Compute and visualize contrast enhancement</p>
+
+        {% if not subtraction_complete %}
+        <button class="button button-primary button-block"
+                hx-post="/api/study/compute-subtraction"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML"
+                aria-label="Compute digital subtraction">
+            <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            Compute Subtraction
+        </button>
+        {% else %}
+        <div class="success-message">
+            <svg class="success-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Subtraction maps computed for all phases.</span>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- Overlay Mode Selection -->
+    {% if subtraction_complete %}
+    <section class="control-section">
+        <h3 class="section-heading">Overlay Display Mode</h3>
+        <div class="overlay-selector" role="radiogroup" aria-label="Select overlay mode">
+            <button class="overlay-option"
+                    :class="{ 'active': overlayMode === 'arterial' }"
+                    @click="overlayMode = 'arterial'; updateOverlay()"
+                    role="radio"
+                    :aria-checked="(overlayMode === 'arterial').toString()">
+                <div class="overlay-preview overlay-preview-arterial"></div>
+                <span>Arterial Only</span>
+                <small>Red overlay</small>
+            </button>
+            <button class="overlay-option"
+                    :class="{ 'active': overlayMode === 'venous' }"
+                    @click="overlayMode = 'venous'; updateOverlay()"
+                    role="radio"
+                    :aria-checked="(overlayMode === 'venous').toString()">
+                <div class="overlay-preview overlay-preview-venous"></div>
+                <span>Venous Only</span>
+                <small>Blue overlay</small>
+            </button>
+            <button class="overlay-option"
+                    :class="{ 'active': overlayMode === 'dual' }"
+                    @click="overlayMode = 'dual'; updateOverlay()"
+                    role="radio"
+                    :aria-checked="(overlayMode === 'dual').toString()">
+                <div class="overlay-preview overlay-preview-dual"></div>
+                <span>Dual Phase</span>
+                <small>Red + Blue</small>
+            </button>
+        </div>
+    </section>
+
+    <!-- Subtraction Parameters -->
+    <section class="control-section">
+        <h3 class="section-heading">Display Parameters</h3>
+        <div class="control-row">
+            <label class="control-label">Enhancement Window (HU):</label>
+            <input type="number" class="control-input" value="200" min="50" max="500" step="10">
+        </div>
+        <div class="control-row">
+            <label class="control-label">Base Window Center:</label>
+            <input type="number" class="control-input" value="40" min="-1000" max="2000" step="10">
+        </div>
+        <div class="control-row">
+            <label class="control-label">Base Window Width:</label>
+            <input type="number" class="control-input" value="400" min="1" max="4000" step="10">
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Actions -->
+    <section class="control-section">
+        <div class="control-actions">
+            {% if not registration_complete %}
+            <button class="button button-primary button-block"
+                    x-bind:disabled="processing"
+                    hx-post="/api/study/register"
+                    :hx-vals="JSON.stringify({method: registrationMethod})"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Start registration">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span x-show="!processing">Register All Phases</span>
+                <span x-show="processing" x-cloak>Processing...</span>
+            </button>
+            {% elif subtraction_complete %}
+            <button class="button button-primary button-block"
+                    hx-get="/api/controls/reconstruct"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Proceed to 3D reconstruction">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+                Proceed to Reconstruction
+            </button>
+            {% endif %}
+        </div>
+    </section>
+</div>
+
+<script>
+    function updateOverlay() {
+        // Implemented in viewer2d.js
+        window.dispatchEvent(new CustomEvent('overlayModeChange', {
+            detail: { mode: this.overlayMode }
+        }));
+    }
+</script>

@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}RITE-NOW - Medical Imaging Pipeline{% endblock %}
+
+{% block scripts %}
+<script>
+    // ================================================================
+    // Alpine.js Application State
+    // ================================================================
+    document.addEventListener('alpine:init', () => {
+        Alpine.store('app', {
+            currentStage: '{{ current_stage or 'load' }}',
+            selectedPhase: '{{ selected_phase or 'noncontrast' }}',
+            studyId: '{{ study_id or '' }}',
+            viewerMode: '2d',
+            studyLoaded: {{ 'true' if study else 'false' }},
+            maxSlice: {{ max_slice|default(0) }},
+            phases: {{ phases_json|default('[]')|safe }},
+
+            setStage(stage) {
+                this.currentStage = stage;
+                document.body.dispatchEvent(new CustomEvent('stageChange', { detail: { stage } }));
+            },
+
+            setPhase(phase) {
+                this.selectedPhase = phase;
+                document.body.dispatchEvent(new CustomEvent('phaseChange', { detail: { phase } }));
+                // Reload viewer with new phase
+                if (window._viewer2d && this.studyId) {
+                    window._viewer2d.loadSlice(this.studyId, phase, window._viewer2d.sliceIndex);
+                }
+            },
+
+            showError(message) {
+                updateStatusMessage(message, 'error');
+            }
+        });
+    });
+
+    // ================================================================
+    // 2D Viewer Initialization and Management
+    // ================================================================
+    var _viewer2d = null;
+
+    function initViewer() {
+        if (_viewer2d) return;
+        if (typeof Viewer2D === 'undefined') {
+            console.warn('[App] Viewer2D class not available');
+            return;
+        }
+        _viewer2d = new Viewer2D();
+        window._viewer2d = _viewer2d;
+
+        _viewer2d.init('viewer2d-canvas').then(function() {
+            console.log('[App] 2D Viewer initialized');
+        }).catch(function(err) {
+            // Canvas might not be visible yet (x-cloak), that's OK
+            console.warn('[App] Viewer init deferred:', err.message);
+        });
+    }
+
+    function loadStudyInViewer(studyId, phase, maxSlice) {
+        initViewer();
+        if (!_viewer2d) return;
+
+        _viewer2d.totalSlices = maxSlice;
+        _viewer2d.loadSlice(studyId, phase, Math.floor(maxSlice / 2)).then(function() {
+            console.log('[App] Loaded initial slice for study', studyId);
+            updateStatusMessage('Study loaded — viewing ' + phase + ' phase');
+        }).catch(function(err) {
+            console.error('[App] Failed to load slice:', err);
+            updateStatusMessage('Failed to load slice image', 'error');
+        });
+
+        // Update Alpine state
+        if (typeof Alpine !== 'undefined' && Alpine.store('app')) {
+            var store = Alpine.store('app');
+            store.studyId = studyId;
+            store.studyLoaded = true;
+            store.maxSlice = maxSlice;
+            store.selectedPhase = phase;
+        }
+    }
+
+    // Listen for studyLoaded event from HX-Trigger header
+    document.body.addEventListener('studyLoaded', function(event) {
+        var data = event.detail;
+        if (data && data.studyId) {
+            loadStudyInViewer(data.studyId, data.phase, data.maxSlice);
+            if (typeof Alpine !== 'undefined' && Alpine.store('app')) {
+                Alpine.store('app').phases = data.phases || [];
+            }
+        }
+    });
+
+    // ================================================================
+    // Viewer helper functions (called from viewer_2d.html inline code)
+    // ================================================================
+    function updateSlice(sliceIndex) {
+        if (!_viewer2d || !_viewer2d.studyId) return;
+        _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, parseInt(sliceIndex));
+    }
+
+    function updateWindowLevel() {
+        if (!_viewer2d) return;
+        var el = document.querySelector('.viewer-2d');
+        if (el && el.__x) {
+            _viewer2d.setWindowLevel(el.__x.$data.windowCenter, el.__x.$data.windowWidth);
+        }
+    }
+
+    function setPreset(center, width) {
+        if (!_viewer2d) return;
+        _viewer2d.setWindowLevel(center, width);
+    }
+
+    function toggleOverlay() {
+        if (!_viewer2d) return;
+        var el = document.querySelector('.viewer-2d');
+        if (el && el.__x) {
+            _viewer2d.setOverlayMode(el.__x.$data.overlayEnabled ? 'subtraction' : 'none');
+        }
+    }
+
+    function updateCursorHU(event) {
+        // HU display at cursor — requires viewer to decode pixel data
+        // Will be connected when Cornerstone pixel data is available
+    }
+
+    // ================================================================
+    // HTMX Event Handlers
+    // ================================================================
+    document.addEventListener('htmx:afterRequest', function(event) {
+        var path = event.detail.pathInfo ? event.detail.pathInfo.requestPath : '';
+        // Skip noisy background requests
+        if (path.indexOf('load-progress') !== -1 || path.indexOf('gpu/status') !== -1) {
+            return;
+        }
+        if (event.detail.successful) {
+            updateStatusMessage('Ready');
+        }
+    });
+
+    document.addEventListener('htmx:beforeRequest', function(event) {
+        var path = event.detail.pathInfo ? event.detail.pathInfo.requestPath : '';
+        if (path.indexOf('load-progress') !== -1 || path.indexOf('gpu/status') !== -1) {
+            return;
+        }
+        updateStatusMessage('Processing...', 'loading');
+    });
+
+    // Handle HTMX network errors — retry once then show status
+    document.addEventListener('htmx:sendError', function(event) {
+        var target = event.detail.target;
+        var path = event.detail.requestConfig ? event.detail.requestConfig.path : 'unknown';
+        console.warn('[HTMX] Send error for', path, '— retrying in 1s');
+        if (target && !target.dataset.retried) {
+            target.dataset.retried = 'true';
+            setTimeout(function() {
+                delete target.dataset.retried;
+                htmx.trigger(target, 'load');
+            }, 1000);
+        } else {
+            updateStatusMessage('Connection issue — check server', 'error');
+        }
+    });
+
+    // ================================================================
+    // Status Bar
+    // ================================================================
+    function updateStatusMessage(message, type) {
+        type = type || 'info';
+        var statusEl = document.getElementById('status-message');
+        if (statusEl) {
+            statusEl.textContent = message;
+            statusEl.className = 'status-message status-' + type;
+        }
+    }
+
+    // ================================================================
+    // WebSocket Progress (for non-HTMX polling fallback)
+    // ================================================================
+    var progressSocket = null;
+
+    function connectProgressWebSocket(jobId) {
+        if (progressSocket) {
+            progressSocket.close();
+        }
+        var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        progressSocket = new WebSocket(protocol + '//' + window.location.host + '/ws/progress/' + jobId);
+
+        progressSocket.onmessage = function(event) {
+            var data = JSON.parse(event.data);
+            updateStatusMessage(data.message);
+        };
+        progressSocket.onerror = function(error) {
+            console.error('WebSocket error:', error);
+            updateStatusMessage('Connection error', 'error');
+        };
+        progressSocket.onclose = function() {
+            progressSocket = null;
+        };
+    }
+
+    // ================================================================
+    // Keyboard Shortcuts
+    // ================================================================
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            if (typeof Alpine !== 'undefined') {
+                var body = document.body.__x;
+                if (body) body.$data.showSettings = false;
+            }
+        }
+        // Arrow keys for slice navigation
+        if (_viewer2d && _viewer2d.studyId) {
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, _viewer2d.sliceIndex + 1);
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, _viewer2d.sliceIndex - 1);
+            }
+        }
+    });
+
+    // ================================================================
+    // Page Initialization
+    // ================================================================
+    document.addEventListener('DOMContentLoaded', function() {
+        updateStatusMessage('Application ready');
+        initViewer();
+
+        {% if study and study_id %}
+        // Study already loaded (page refresh with existing session)
+        loadStudyInViewer('{{ study_id }}', '{{ selected_phase or 'noncontrast' }}', {{ max_slice|default(0) }});
+        {% endif %}
+    });
+</script>
+{% endblock %}

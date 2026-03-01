@@ -1,0 +1,112 @@
+# RITE-NOW Docker Build Ignore
+#
+# Excludes unnecessary files from Docker build context to speed up builds
+# and reduce image size.
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Testing
+.pytest_cache/
+.coverage
+.tox/
+htmlcov/
+.hypothesis/
+*.cover
+
+# Data directories (mount at runtime instead)
+data/
+studies/
+cache/
+logs/
+metrics/
+
+# Models (download during build or mount at runtime)
+models/*.pkl
+models/*.pth
+models/*.zip
+!models/.gitkeep
+
+# DICOM data (never include in image)
+*.dcm
+*.dicom
+dicom_studies/
+
+# Documentation drafts
+*.draft.md
+docs/drafts/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+*.pid
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Environment files (use docker-compose env vars instead)
+.env
+.env.local
+.env.*.local
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Archives
+*.tar
+*.tar.gz
+*.zip
+*.rar
+
+# Keep example files
+!.env.example

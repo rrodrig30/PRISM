@@ -1,0 +1,244 @@
+<div class="viewer-2d" x-data="{
+    currentSlice: {{ current_slice|default(0) }},
+    maxSlice: $store.app ? $store.app.maxSlice || {{ max_slice|default(100) }} : {{ max_slice|default(100) }},
+    windowCenter: {{ window_center|default(40) }},
+    windowWidth: {{ window_width|default(400) }},
+    zoomLevel: 100,
+    overlayEnabled: {{ overlay_enabled|default('false')|lower }},
+    cursorHU: null
+}">
+    <!-- Canvas Container -->
+    <div class="canvas-container">
+        <canvas id="viewer2d-canvas"
+                class="viewer-canvas"
+                width="512"
+                height="512"
+                role="img"
+                aria-label="2D slice viewer"
+                @mousemove="updateCursorHU($event)">
+        </canvas>
+
+        <!-- Overlay Annotations -->
+        <div class="canvas-overlay">
+            <!-- Top Left: Window/Level -->
+            <div class="overlay-info overlay-top-left">
+                <div class="overlay-item">
+                    <span class="overlay-label">W/L:</span>
+                    <span class="overlay-value" x-text="`${windowCenter}/${windowWidth}`">{{ window_center|default(40) }}/{{ window_width|default(400) }}</span>
+                </div>
+                <div class="overlay-item">
+                    <span class="overlay-label">Slice:</span>
+                    <span class="overlay-value" x-text="`${currentSlice + 1}/${maxSlice}`">{{ current_slice|default(0) + 1 }}/{{ max_slice|default(100) }}</span>
+                </div>
+            </div>
+
+            <!-- Top Right: Phase Info -->
+            <div class="overlay-info overlay-top-right">
+                <div class="overlay-item">
+                    <span class="overlay-label">Phase:</span>
+                    <span class="overlay-value phase-indicator" x-text="$store.app.selectedPhase">{{ selected_phase|default('--') }}</span>
+                </div>
+                <div class="overlay-item">
+                    <span class="overlay-label">Zoom:</span>
+                    <span class="overlay-value" x-text="`${zoomLevel}%`">100%</span>
+                </div>
+            </div>
+
+            <!-- Bottom Left: Cursor HU -->
+            <div class="overlay-info overlay-bottom-left" x-show="cursorHU !== null" x-cloak>
+                <div class="overlay-item">
+                    <span class="overlay-label">HU:</span>
+                    <span class="overlay-value" x-text="cursorHU !== null ? cursorHU.toFixed(1) : '--'">--</span>
+                </div>
+            </div>
+
+            <!-- Bottom Right: Measurements -->
+            <div class="overlay-info overlay-bottom-right">
+                {% if spacing %}
+                <div class="overlay-item">
+                    <span class="overlay-label">Spacing:</span>
+                    <span class="overlay-value">{{ spacing[0]|round(2) }} × {{ spacing[1]|round(2) }} mm</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Viewer Controls -->
+    <div class="viewer-controls-bottom">
+        <!-- Slice Navigation -->
+        <div class="control-group">
+            <label for="slice-slider" class="control-label">Slice Position</label>
+            <div class="slice-controls">
+                <button class="control-button"
+                        @click="currentSlice = Math.max(0, currentSlice - 1)"
+                        :disabled="currentSlice <= 0"
+                        aria-label="Previous slice"
+                        title="Previous slice (Arrow Down)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+
+                <input type="range"
+                       id="slice-slider"
+                       class="slice-slider"
+                       min="0"
+                       :max="maxSlice - 1"
+                       x-model="currentSlice"
+                       @input="updateSlice(currentSlice)"
+                       aria-label="Navigate through slices"
+                       aria-valuemin="0"
+                       :aria-valuemax="maxSlice - 1"
+                       :aria-valuenow="currentSlice">
+
+                <input type="number"
+                       class="slice-input"
+                       min="1"
+                       :max="maxSlice"
+                       :value="currentSlice + 1"
+                       @input="currentSlice = Math.max(0, Math.min($event.target.value - 1, maxSlice - 1))"
+                       aria-label="Slice number">
+
+                <button class="control-button"
+                        @click="currentSlice = Math.min(maxSlice - 1, currentSlice + 1)"
+                        :disabled="currentSlice >= maxSlice - 1"
+                        aria-label="Next slice"
+                        title="Next slice (Arrow Up)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Phase Selector -->
+        <div class="control-group">
+            <label class="control-label">Contrast Phase</label>
+            <div class="phase-selector" role="tablist" aria-label="Select contrast phase">
+                <button class="phase-tab"
+                        :class="{ 'active': $store.app.selectedPhase === 'noncontrast' }"
+                        @click="$store.app.setPhase('noncontrast')"
+                        role="tab"
+                        aria-selected="{{ 'true' if selected_phase == 'noncontrast' else 'false' }}"
+                        aria-controls="viewer2d-canvas">
+                    <span class="phase-badge phase-badge-noncontrast"></span>
+                    Noncontrast
+                </button>
+                <button class="phase-tab"
+                        :class="{ 'active': $store.app.selectedPhase === 'arterial' }"
+                        @click="$store.app.setPhase('arterial')"
+                        role="tab"
+                        aria-selected="{{ 'true' if selected_phase == 'arterial' else 'false' }}"
+                        aria-controls="viewer2d-canvas">
+                    <span class="phase-badge phase-badge-arterial"></span>
+                    Arterial
+                </button>
+                <button class="phase-tab"
+                        :class="{ 'active': $store.app.selectedPhase === 'venous' }"
+                        @click="$store.app.setPhase('venous')"
+                        role="tab"
+                        aria-selected="{{ 'true' if selected_phase == 'venous' else 'false' }}"
+                        aria-controls="viewer2d-canvas">
+                    <span class="phase-badge phase-badge-venous"></span>
+                    Venous
+                </button>
+            </div>
+        </div>
+
+        <!-- Window/Level Controls -->
+        <div class="control-group control-group-compact">
+            <details class="control-details">
+                <summary class="control-summary">Window/Level Adjustment</summary>
+                <div class="control-panel">
+                    <label class="control-row">
+                        <span class="control-label">Center:</span>
+                        <input type="range"
+                               class="control-slider"
+                               min="-1000"
+                               max="2000"
+                               step="10"
+                               x-model="windowCenter"
+                               @input="updateWindowLevel()"
+                               aria-label="Window center">
+                        <span class="control-value" x-text="windowCenter">{{ window_center|default(40) }}</span>
+                    </label>
+                    <label class="control-row">
+                        <span class="control-label">Width:</span>
+                        <input type="range"
+                               class="control-slider"
+                               min="1"
+                               max="4000"
+                               step="10"
+                               x-model="windowWidth"
+                               @input="updateWindowLevel()"
+                               aria-label="Window width">
+                        <span class="control-value" x-text="windowWidth">{{ window_width|default(400) }}</span>
+                    </label>
+                    <div class="preset-buttons">
+                        <button class="preset-button" @click="setPreset(40, 400)" title="Soft tissue">Soft</button>
+                        <button class="preset-button" @click="setPreset(60, 360)" title="Kidney">Kidney</button>
+                        <button class="preset-button" @click="setPreset(300, 1500)" title="Bone">Bone</button>
+                        <button class="preset-button" @click="setPreset(-600, 1500)" title="Lung">Lung</button>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <!-- Zoom Controls -->
+        <div class="control-group control-group-compact">
+            <label class="control-row">
+                <span class="control-label">Zoom:</span>
+                <button class="control-button-sm" @click="zoomLevel = Math.max(25, zoomLevel - 25)" aria-label="Zoom out">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                </button>
+                <span class="control-value" x-text="`${zoomLevel}%`">100%</span>
+                <button class="control-button-sm" @click="zoomLevel = Math.min(400, zoomLevel + 25)" aria-label="Zoom in">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                </button>
+                <button class="control-button-sm" @click="zoomLevel = 100" aria-label="Reset zoom">Reset</button>
+            </label>
+        </div>
+
+        <!-- Overlay Toggle -->
+        <div class="control-group control-group-compact">
+            <label class="control-checkbox">
+                <input type="checkbox" x-model="overlayEnabled" @change="toggleOverlay()">
+                <span>Show Subtraction Overlay</span>
+            </label>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateCursorHU(event) {
+        // This would be implemented in viewer2d.js
+        // Updates the HU value at cursor position
+    }
+
+    function updateSlice(slice) {
+        // This would be implemented in viewer2d.js
+        // Loads and displays the selected slice
+    }
+
+    function updateWindowLevel() {
+        // This would be implemented in viewer2d.js
+        // Applies window/level to current slice
+    }
+
+    function setPreset(center, width) {
+        this.windowCenter = center;
+        this.windowWidth = width;
+        this.updateWindowLevel();
+    }
+
+    function toggleOverlay() {
+        // This would be implemented in viewer2d.js
+        // Toggles subtraction color overlay
+    }
+</script>

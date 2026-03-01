@@ -1,0 +1,134 @@
+<div class="controls-panel">
+    <header class="controls-header">
+        <h2 class="controls-title">Stage 1: Load DICOM Study</h2>
+        <p class="controls-description">Select and import a multi-phase renal protocol CT study</p>
+    </header>
+
+    <!-- Directory Browser -->
+    <section class="control-section">
+        <div id="directory-browser">
+            {% include 'partials/directory_browser.html' %}
+        </div>
+    </section>
+
+    <!-- Study Loading Status -->
+    {% if loading %}
+    <section class="control-section">
+        <div class="loading-status">
+            {% include 'components/progress_bar.html' %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Detected Phases -->
+    {% if study and study.phases %}
+    <section class="control-section">
+        <h3 class="section-heading">Detected Phases</h3>
+        <p class="section-description">Automatic phase classification results. You can manually override if needed.</p>
+
+        <div class="phase-detection-results">
+            {% for phase, series_info in study.phases.items() %}
+            <div class="phase-result-card">
+                <div class="phase-result-header">
+                    <span class="phase-badge phase-badge-{{ phase.value }}">{{ phase.value|capitalize }}</span>
+                    <span class="confidence-badge {{ 'confidence-high' if series_info.phase_confidence >= 0.7 else 'confidence-medium' if series_info.phase_confidence >= 0.5 else 'confidence-low' }}">
+                        {{ (series_info.phase_confidence * 100)|round(0)|int }}% confidence
+                    </span>
+                </div>
+
+                <dl class="phase-metadata">
+                    <div class="metadata-row">
+                        <dt>Series Description:</dt>
+                        <dd>{{ series_info.description|default('--') }}</dd>
+                    </div>
+                    <div class="metadata-row">
+                        <dt>Slice Count:</dt>
+                        <dd>{{ series_info.slice_count }}</dd>
+                    </div>
+                    <div class="metadata-row">
+                        <dt>Spacing (Z × Y × X):</dt>
+                        <dd>{{ series_info.spacing[0]|round(2) }} × {{ series_info.spacing[1]|round(2) }} × {{ series_info.spacing[2]|round(2) }} mm</dd>
+                    </div>
+                    {% if series_info.contrast_agent %}
+                    <div class="metadata-row">
+                        <dt>Contrast Agent:</dt>
+                        <dd>{{ series_info.contrast_agent }}</dd>
+                    </div>
+                    {% endif %}
+                    <div class="metadata-row">
+                        <dt>Series UID:</dt>
+                        <dd class="monospace-text" title="{{ series_info.series_uid }}">{{ series_info.series_uid[:24] }}...</dd>
+                    </div>
+                </dl>
+
+                <!-- Manual Override -->
+                <div class="phase-override">
+                    <label class="override-label">
+                        <span>Manual Override:</span>
+                        <select class="override-select"
+                                name="phase_override_{{ loop.index }}"
+                                hx-post="/api/study/override-phase"
+                                hx-vals='{"series_uid": "{{ series_info.series_uid }}"}'
+                                hx-include="this"
+                                hx-target="#controls-panel"
+                                hx-swap="innerHTML">
+                            <option value="" selected>Keep as {{ phase.value|capitalize }}</option>
+                            <option value="noncontrast">Noncontrast</option>
+                            <option value="arterial">Arterial</option>
+                            <option value="venous">Venous</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Study Metadata Summary -->
+    <section class="control-section">
+        <h3 class="section-heading">Study Metadata</h3>
+        <dl class="metadata-grid">
+            <div class="metadata-item">
+                <dt>Patient Name:</dt>
+                <dd>{{ study.patient_name|default('Unknown') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt>Patient ID:</dt>
+                <dd>{{ study.patient_id|default('--') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt>Study Date:</dt>
+                <dd>{{ study.study_date|default('--') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt>Study UID:</dt>
+                <dd class="monospace-text" title="{{ study.study_uid }}">{{ study.study_uid[:20] }}...</dd>
+            </div>
+            <div class="metadata-item">
+                <dt>Study Description:</dt>
+                <dd>{{ study.study_description|default('Renal Protocol CT') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt>Total Phases:</dt>
+                <dd>{{ study.phases|length }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <!-- Actions -->
+    <section class="control-section">
+        <div class="control-actions">
+            <button class="button button-primary button-block"
+                    hx-get="/api/controls/interpolate"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Proceed to interpolation stage">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+                Proceed to Interpolation
+            </button>
+        </div>
+    </section>
+    {% endif %}
+</div>

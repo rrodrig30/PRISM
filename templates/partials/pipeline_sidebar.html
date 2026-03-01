@@ -1,0 +1,222 @@
+<div class="pipeline-sidebar">
+    <!-- Pipeline Stages -->
+    <nav class="pipeline-stages" aria-label="Pipeline progress">
+        <h2 class="sidebar-heading">Pipeline Stages</h2>
+        <ol class="stage-list">
+            <!-- Stage 1: Load -->
+            <li class="stage-item {{ 'stage-complete' if pipeline_stage_value >= 1 else '' }} {{ 'stage-active' if current_stage == 'load' else '' }}"
+                role="button"
+                tabindex="0"
+                aria-label="Stage 1: Load DICOM study"
+                aria-current="{{ 'step' if current_stage == 'load' else 'false' }}"
+                hx-get="/api/controls/load"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML">
+                <div class="stage-number">
+                    {% if pipeline_stage_value >= 1 %}
+                    <svg class="stage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    {% else %}
+                    <span class="stage-number-text">1</span>
+                    {% endif %}
+                </div>
+                <div class="stage-content">
+                    <h3 class="stage-title">Load</h3>
+                    <p class="stage-description">Import DICOM study</p>
+                </div>
+            </li>
+
+            <!-- Stage 2: Interpolate -->
+            <li class="stage-item {{ 'stage-complete' if pipeline_stage_value >= 2 else '' }} {{ 'stage-active' if current_stage == 'interpolate' else '' }} {{ 'stage-disabled' if pipeline_stage_value < 1 else '' }}"
+                role="button"
+                tabindex="{{ '0' if pipeline_stage_value >= 1 else '-1' }}"
+                aria-label="Stage 2: Interpolate volumes"
+                aria-current="{{ 'step' if current_stage == 'interpolate' else 'false' }}"
+                aria-disabled="{{ 'true' if pipeline_stage_value < 1 else 'false' }}"
+                hx-get="/api/controls/interpolate"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML"
+                {% if pipeline_stage_value < 1 %}aria-disabled="true"{% endif %}>
+                <div class="stage-number">
+                    {% if pipeline_stage_value >= 2 %}
+                    <svg class="stage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    {% elif current_stage == 'interpolate' %}
+                    <svg class="stage-icon stage-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                    </svg>
+                    {% else %}
+                    <span class="stage-number-text">2</span>
+                    {% endif %}
+                </div>
+                <div class="stage-content">
+                    <h3 class="stage-title">Interpolate</h3>
+                    <p class="stage-description">Isotropic reconstruction</p>
+                </div>
+            </li>
+
+            <!-- Stage 3: Segment -->
+            <li class="stage-item {{ 'stage-complete' if pipeline_stage_value >= 3 else '' }} {{ 'stage-active' if current_stage == 'segment' else '' }} {{ 'stage-disabled' if pipeline_stage_value < 2 else '' }}"
+                role="button"
+                tabindex="{{ '0' if pipeline_stage_value >= 2 else '-1' }}"
+                aria-label="Stage 3: Segment kidneys"
+                aria-current="{{ 'step' if current_stage == 'segment' else 'false' }}"
+                aria-disabled="{{ 'true' if pipeline_stage_value < 2 else 'false' }}"
+                hx-get="/api/controls/segment"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML">
+                <div class="stage-number">
+                    {% if pipeline_stage_value >= 3 %}
+                    <svg class="stage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    {% elif current_stage == 'segment' %}
+                    <svg class="stage-icon stage-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                    </svg>
+                    {% else %}
+                    <span class="stage-number-text">3</span>
+                    {% endif %}
+                </div>
+                <div class="stage-content">
+                    <h3 class="stage-title">Segment</h3>
+                    <p class="stage-description">AI kidney detection</p>
+                </div>
+            </li>
+
+            <!-- Stage 4: Edit Mask -->
+            <li class="stage-item {{ 'stage-complete' if pipeline_stage_value >= 4 else '' }} {{ 'stage-active' if current_stage == 'edit' else '' }} {{ 'stage-disabled' if pipeline_stage_value < 3 else '' }}"
+                role="button"
+                tabindex="{{ '0' if pipeline_stage_value >= 3 else '-1' }}"
+                aria-label="Stage 4: Edit mask for tumor inclusion"
+                aria-current="{{ 'step' if current_stage == 'edit' else 'false' }}"
+                aria-disabled="{{ 'true' if pipeline_stage_value < 3 else 'false' }}"
+                hx-get="/api/controls/edit"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML">
+                <div class="stage-number">
+                    {% if pipeline_stage_value >= 4 %}
+                    <svg class="stage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    {% elif current_stage == 'edit' %}
+                    <svg class="stage-icon stage-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                    </svg>
+                    {% else %}
+                    <span class="stage-number-text">4</span>
+                    {% endif %}
+                </div>
+                <div class="stage-content">
+                    <h3 class="stage-title">Edit Mask</h3>
+                    <p class="stage-description">Tumor boundary extension</p>
+                </div>
+            </li>
+
+            <!-- Stage 5: Register -->
+            <li class="stage-item {{ 'stage-complete' if pipeline_stage_value >= 5 else '' }} {{ 'stage-active' if current_stage == 'register' else '' }} {{ 'stage-disabled' if pipeline_stage_value < 4 else '' }}"
+                role="button"
+                tabindex="{{ '0' if pipeline_stage_value >= 4 else '-1' }}"
+                aria-label="Stage 5: Register phases and compute subtraction"
+                aria-current="{{ 'step' if current_stage == 'register' else 'false' }}"
+                aria-disabled="{{ 'true' if pipeline_stage_value < 4 else 'false' }}"
+                hx-get="/api/controls/register"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML">
+                <div class="stage-number">
+                    {% if pipeline_stage_value >= 5 %}
+                    <svg class="stage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    {% elif current_stage == 'register' %}
+                    <svg class="stage-icon stage-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                    </svg>
+                    {% else %}
+                    <span class="stage-number-text">5</span>
+                    {% endif %}
+                </div>
+                <div class="stage-content">
+                    <h3 class="stage-title">Register</h3>
+                    <p class="stage-description">Phase alignment & subtraction</p>
+                </div>
+            </li>
+
+            <!-- Stage 6: Reconstruct -->
+            <li class="stage-item {{ 'stage-complete' if pipeline_stage_value >= 6 else '' }} {{ 'stage-active' if current_stage == 'reconstruct' else '' }} {{ 'stage-disabled' if pipeline_stage_value < 5 else '' }}"
+                role="button"
+                tabindex="{{ '0' if pipeline_stage_value >= 5 else '-1' }}"
+                aria-label="Stage 6: 3D reconstruction and export"
+                aria-current="{{ 'step' if current_stage == 'reconstruct' else 'false' }}"
+                aria-disabled="{{ 'true' if pipeline_stage_value < 5 else 'false' }}"
+                hx-get="/api/controls/reconstruct"
+                hx-target="#controls-panel"
+                hx-swap="innerHTML">
+                <div class="stage-number">
+                    {% if pipeline_stage_value >= 6 %}
+                    <svg class="stage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    {% elif current_stage == 'reconstruct' %}
+                    <svg class="stage-icon stage-spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                    </svg>
+                    {% else %}
+                    <span class="stage-number-text">6</span>
+                    {% endif %}
+                </div>
+                <div class="stage-content">
+                    <h3 class="stage-title">Reconstruct</h3>
+                    <p class="stage-description">3D visualization & export</p>
+                </div>
+            </li>
+        </ol>
+    </nav>
+
+    <!-- Study Information -->
+    <div class="study-metadata">
+        <h2 class="sidebar-heading">Study Information</h2>
+        {% if study %}
+        <dl class="metadata-list">
+            <div class="metadata-item">
+                <dt class="metadata-label">Patient Name</dt>
+                <dd class="metadata-value">{{ study.patient_name|default('Unknown') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt class="metadata-label">Patient ID</dt>
+                <dd class="metadata-value">{{ study.patient_id|default('--') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt class="metadata-label">Study Date</dt>
+                <dd class="metadata-value">{{ study.study_date|default('--') }}</dd>
+            </div>
+            <div class="metadata-item">
+                <dt class="metadata-label">Study UID</dt>
+                <dd class="metadata-value" title="{{ study.study_uid }}">{{ study.study_uid[:16]|default('--') }}...</dd>
+            </div>
+            <div class="metadata-item">
+                <dt class="metadata-label">Description</dt>
+                <dd class="metadata-value">{{ study.study_description|default('Renal Protocol CT') }}</dd>
+            </div>
+        </dl>
+
+        <!-- Detected Phases -->
+        {% if study.phases %}
+        <h3 class="sidebar-subheading">Detected Phases</h3>
+        <ul class="phase-list">
+            {% for phase, series_info in study.phases.items() %}
+            <li class="phase-item">
+                <span class="phase-badge phase-badge-{{ phase.value }}">{{ phase.value|capitalize }}</span>
+                <span class="phase-confidence">{{ (series_info.phase_confidence * 100)|round(0)|int }}%</span>
+                <span class="phase-slices">{{ series_info.slice_count }} slices</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% else %}
+        <p class="metadata-empty">No study loaded. Please load a DICOM study to begin.</p>
+        {% endif %}
+    </div>
+</div>

@@ -1,0 +1,299 @@
+<div class="controls-panel" x-data="{
+    roiTool: 'rectangle',
+    analysisPhase: '{{ analysis_phase|default('arterial') }}',
+    similarityThreshold: {{ similarity_threshold|default(0.65) }},
+    analyzing: false,
+    growing: false,
+    previewEnabled: true
+}">
+    <header class="controls-header">
+        <h2 class="controls-title">Stage 4: Edit Mask</h2>
+        <p class="controls-description">Extend kidney segmentation to include renal masses using smart region growing</p>
+    </header>
+
+    <!-- ROI Drawing Tools -->
+    <section class="control-section">
+        <h3 class="section-heading">ROI Drawing Tools</h3>
+        <p class="section-description">Draw a region around the mass you want to include in the segmentation</p>
+
+        <div class="tool-selector" role="radiogroup" aria-label="Select ROI tool">
+            <button class="tool-button"
+                    :class="{ 'active': roiTool === 'rectangle' }"
+                    @click="roiTool = 'rectangle'; activateTool('rectangle')"
+                    role="radio"
+                    :aria-checked="(roiTool === 'rectangle').toString()"
+                    aria-label="Rectangle tool">
+                <svg class="tool-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                </svg>
+                <span>Rectangle</span>
+            </button>
+            <button class="tool-button"
+                    :class="{ 'active': roiTool === 'ellipse' }"
+                    @click="roiTool = 'ellipse'; activateTool('ellipse')"
+                    role="radio"
+                    :aria-checked="(roiTool === 'ellipse').toString()"
+                    aria-label="Ellipse tool">
+                <svg class="tool-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                </svg>
+                <span>Ellipse</span>
+            </button>
+            <button class="tool-button"
+                    :class="{ 'active': roiTool === 'freehand' }"
+                    @click="roiTool = 'freehand'; activateTool('freehand')"
+                    role="radio"
+                    :aria-checked="(roiTool === 'freehand').toString()"
+                    aria-label="Freehand tool">
+                <svg class="tool-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                    <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                </svg>
+                <span>Freehand</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- Phase Selection for Analysis -->
+    <section class="control-section">
+        <h3 class="section-heading">Analysis Phase</h3>
+        <p class="section-description">Select the contrast phase to use for feature analysis (arterial or venous recommended)</p>
+
+        <div class="phase-selector-buttons" role="radiogroup" aria-label="Select analysis phase">
+            <button class="phase-button"
+                    :class="{ 'active': analysisPhase === 'arterial' }"
+                    @click="analysisPhase = 'arterial'"
+                    role="radio"
+                    :aria-checked="(analysisPhase === 'arterial').toString()">
+                <span class="phase-badge phase-badge-arterial"></span>
+                Arterial Phase
+            </button>
+            <button class="phase-button"
+                    :class="{ 'active': analysisPhase === 'venous' }"
+                    @click="analysisPhase = 'venous'"
+                    role="radio"
+                    :aria-checked="(analysisPhase === 'venous').toString()">
+                <span class="phase-badge phase-badge-venous"></span>
+                Venous Phase
+            </button>
+        </div>
+    </section>
+
+    <!-- Similarity Threshold -->
+    <section class="control-section">
+        <h3 class="section-heading">Region Growing Parameters</h3>
+        <div class="control-row">
+            <label class="control-label" for="similarity-threshold">
+                Similarity Threshold:
+                <span class="control-value-display" x-text="similarityThreshold.toFixed(2)">{{ similarity_threshold|default(0.65) }}</span>
+            </label>
+            <input type="range"
+                   id="similarity-threshold"
+                   class="control-slider"
+                   min="0.3"
+                   max="0.95"
+                   step="0.01"
+                   x-model="similarityThreshold"
+                   aria-label="Similarity threshold for region growing"
+                   aria-valuemin="0.3"
+                   aria-valuemax="0.95"
+                   :aria-valuenow="similarityThreshold">
+        </div>
+        <p class="control-hint">Lower values include more voxels (larger region). Higher values are more selective (smaller region).</p>
+    </section>
+
+    <!-- ROI Feature Vector Display -->
+    {% if roi_features %}
+    <section class="control-section">
+        <h3 class="section-heading">ROI Feature Analysis</h3>
+        <div class="feature-display">
+            <dl class="feature-list">
+                <div class="feature-item">
+                    <dt>Mean HU:</dt>
+                    <dd class="numeric-value">{{ roi_features.mean_hu|round(1) }}</dd>
+                </div>
+                <div class="feature-item">
+                    <dt>Std Dev:</dt>
+                    <dd class="numeric-value">{{ roi_features.std_hu|round(1) }}</dd>
+                </div>
+                {% if roi_features.enhancement_delta %}
+                <div class="feature-item">
+                    <dt>Enhancement (ΔHU):</dt>
+                    <dd class="numeric-value">{{ roi_features.enhancement_delta|round(1) }}</dd>
+                </div>
+                {% endif %}
+                <div class="feature-item">
+                    <dt>Edge Gradient:</dt>
+                    <dd class="numeric-value">{{ roi_features.edge_gradient|round(2) }}</dd>
+                </div>
+            </dl>
+
+            <h4 class="subsection-heading">Texture Features (GLCM)</h4>
+            <dl class="feature-list feature-list-compact">
+                <div class="feature-item">
+                    <dt>Energy:</dt>
+                    <dd>{{ roi_features.glcm_features.energy|round(3) }}</dd>
+                </div>
+                <div class="feature-item">
+                    <dt>Contrast:</dt>
+                    <dd>{{ roi_features.glcm_features.contrast|round(2) }}</dd>
+                </div>
+                <div class="feature-item">
+                    <dt>Homogeneity:</dt>
+                    <dd>{{ roi_features.glcm_features.homogeneity|round(3) }}</dd>
+                </div>
+                <div class="feature-item">
+                    <dt>Correlation:</dt>
+                    <dd>{{ roi_features.glcm_features.correlation|round(3) }}</dd>
+                </div>
+            </dl>
+
+            <h4 class="subsection-heading">Density Histogram</h4>
+            <div class="histogram-display">
+                {% for bin_value in roi_features.histogram %}
+                <div class="histogram-bar" style="height: {{ (bin_value * 100)|round(0) }}%;" title="Bin {{ loop.index }}: {{ (bin_value * 100)|round(1) }}%"></div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Region Growing Results -->
+    {% if grown_region %}
+    <section class="control-section">
+        <h3 class="section-heading">Region Growing Results</h3>
+        <div class="info-message">
+            <svg class="info-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <span>{{ grown_region.voxels_added }} voxels added to mask in {{ grown_region.iterations }} iterations</span>
+        </div>
+
+        <label class="control-checkbox">
+            <input type="checkbox" x-model="previewEnabled" @change="togglePreview()" checked>
+            <span>Show Preview Overlay</span>
+        </label>
+    </section>
+    {% endif %}
+
+    <!-- Accepted Regions List -->
+    {% if accepted_regions %}
+    <section class="control-section">
+        <h3 class="section-heading">Accepted Tumor Regions</h3>
+        <ul class="accepted-regions-list">
+            {% for region in accepted_regions %}
+            <li class="region-item">
+                <div class="region-info">
+                    <span class="region-name">Region {{ loop.index }}</span>
+                    <span class="region-size">{{ region.voxel_count }} voxels ({{ region.volume_ml|round(1) }} mL)</span>
+                </div>
+                <button class="button button-danger button-sm"
+                        hx-post="/api/study/remove-region"
+                        hx-vals='{"region_id": {{ region.id }}}'
+                        hx-target="#controls-panel"
+                        hx-swap="innerHTML"
+                        aria-label="Remove region {{ loop.index }}">
+                    Remove
+                </button>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <!-- Actions -->
+    <section class="control-section">
+        <div class="control-actions">
+            {% if not roi_features %}
+            <button class="button button-primary button-block"
+                    x-bind:disabled="analyzing"
+                    hx-post="/api/study/analyze-roi"
+                    :hx-vals="JSON.stringify({phase: analysisPhase})"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Analyze drawn ROI">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.35-4.35"></path>
+                </svg>
+                Analyze ROI
+            </button>
+            <p class="control-hint">Draw a region on the 2D viewer first, then click Analyze ROI.</p>
+            {% elif not grown_region %}
+            <button class="button button-primary button-block"
+                    x-bind:disabled="growing"
+                    hx-post="/api/study/grow-region"
+                    :hx-vals="JSON.stringify({threshold: similarityThreshold})"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Grow region from ROI">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                </svg>
+                <span x-show="!growing">Grow Region</span>
+                <span x-show="growing" x-cloak>Growing...</span>
+            </button>
+            <button class="button button-secondary button-block"
+                    hx-post="/api/study/reset-roi"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Clear ROI and start over">
+                Clear ROI
+            </button>
+            {% else %}
+            <button class="button button-success button-block"
+                    hx-post="/api/study/accept-region"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Accept grown region">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                Accept Region
+            </button>
+            <button class="button button-secondary button-block"
+                    hx-post="/api/study/adjust-threshold"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Adjust threshold and re-grow">
+                Adjust Threshold
+            </button>
+            <button class="button button-secondary button-block"
+                    hx-post="/api/study/undo-grow"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Undo region growing">
+                Undo
+            </button>
+            {% endif %}
+
+            {% if accepted_regions %}
+            <hr class="action-divider">
+            <button class="button button-primary button-block"
+                    hx-get="/api/controls/register"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Proceed to registration">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+                Proceed to Registration
+            </button>
+            {% endif %}
+        </div>
+    </section>
+</div>
+
+<script>
+    function activateTool(tool) {
+        // Implemented in roi_editor.js
+        window.dispatchEvent(new CustomEvent('roiToolChange', { detail: { tool } }));
+    }
+
+    function togglePreview() {
+        // Implemented in roi_editor.js
+        window.dispatchEvent(new CustomEvent('toggleROIPreview'));
+    }
+</script>

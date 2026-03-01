@@ -1,0 +1,157 @@
+<div class="directory-browser" id="directory-browser">
+    <div class="browser-header">
+        <h3 class="browser-title">Select DICOM Study Folder</h3>
+    </div>
+
+    <!-- Breadcrumb Navigation -->
+    <nav class="breadcrumb-nav" aria-label="Directory path">
+        <ol class="breadcrumb">
+            {% set path_parts = current_path.split('/') %}
+            {% for i in range(path_parts|length) %}
+            {% set partial_path = '/'.join(path_parts[:i+1]) or '/' %}
+            <li class="breadcrumb-item">
+                {% if i < path_parts|length - 1 %}
+                <button class="breadcrumb-link"
+                        hx-get="/api/browse?path={{ partial_path|urlencode }}"
+                        hx-target="#directory-browser"
+                        hx-swap="innerHTML"
+                        aria-label="Navigate to {{ path_parts[i] }}">
+                    {{ path_parts[i] if path_parts[i] else 'root' }}
+                </button>
+                <span class="breadcrumb-separator" aria-hidden="true">/</span>
+                {% else %}
+                <span class="breadcrumb-current" aria-current="page">{{ path_parts[i] }}</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ol>
+    </nav>
+
+    <!-- Load from current directory (if DICOM files found here) -->
+    {% if has_dicom %}
+    <div class="current-dir-load">
+        <div class="current-dir-info">
+            <span class="dicom-badge">{{ current_dir_dicom_count|default(0) }} DICOM files in this folder</span>
+        </div>
+        <button class="button button-primary"
+                hx-post="/api/study/load"
+                hx-vals='{"path": "{{ current_path }}"}'
+                hx-target="#controls-panel"
+                hx-swap="innerHTML"
+                aria-label="Load DICOM study from current folder">
+            Load Study from Here
+        </button>
+    </div>
+    {% endif %}
+
+    <!-- Directory Listing -->
+    <div class="directory-listing" role="list" aria-label="Available directories">
+        {% if scanning %}
+        <div class="loading-indicator">
+            <svg class="loading-spinner" width="40" height="40" viewBox="0 0 50 50" aria-hidden="true">
+                <circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-width="4"></circle>
+            </svg>
+            <p>Scanning directory for DICOM files...</p>
+        </div>
+        {% elif directories %}
+        <!-- Parent Directory -->
+        {% if parent_path %}
+        <div class="directory-item directory-parent"
+             role="listitem"
+             tabindex="0">
+            <div class="directory-nav-area"
+                 hx-get="/api/browse?path={{ parent_path|urlencode }}"
+                 hx-target="#directory-browser"
+                 hx-swap="innerHTML">
+                <svg class="directory-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                </svg>
+                <span class="directory-name">..</span>
+                <span class="directory-meta">Parent directory</span>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Directories -->
+        {% for dir in directories %}
+        <div class="directory-item {% if dir.has_dicom %}directory-with-dicom{% endif %}"
+             role="listitem"
+             tabindex="0"
+             aria-label="{{ dir.name }} - {% if dir.dicom_count > 0 %}{{ dir.dicom_count }}+ DICOM files{% else %}No DICOM files{% endif %}">
+            <div class="directory-nav-area"
+                 hx-get="/api/browse?path={{ dir.path|urlencode }}"
+                 hx-target="#directory-browser"
+                 hx-swap="innerHTML">
+                <svg class="directory-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <div class="directory-info">
+                    <span class="directory-name">{{ dir.name }}</span>
+                    {% if dir.has_dicom %}
+                    <span class="directory-meta">
+                        <span class="dicom-badge">{{ dir.dicom_count }}+ DICOM</span>
+                        {% if dir.is_ct %}
+                        <span class="ct-badge">CT</span>
+                        {% endif %}
+                    </span>
+                    {% else %}
+                    <span class="directory-meta directory-empty">No DICOM files</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% if dir.has_dicom %}
+            <button class="button button-sm button-load-dir"
+                    hx-post="/api/study/load"
+                    hx-vals='{"path": "{{ dir.path }}"}'
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    onclick="event.stopPropagation()"
+                    aria-label="Load study from {{ dir.name }}">
+                Load
+            </button>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="directory-empty-state">
+            {% if has_dicom %}
+            <p>This directory contains DICOM files. Use the "Load Study from Here" button above.</p>
+            {% else %}
+            <svg class="empty-icon" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <p>No subdirectories found. Navigate up to select a study folder.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Recent Folders -->
+    {% if recent_folders and recent_folders|length > 0 %}
+    <div class="recent-folders">
+        <h4 class="recent-heading">Recent Folders</h4>
+        <ul class="recent-list">
+            {% for folder in recent_folders[:5] %}
+            <li class="recent-item">
+                <button class="recent-link"
+                        hx-get="/api/browse?path={{ folder|urlencode }}"
+                        hx-target="#directory-browser"
+                        hx-swap="innerHTML"
+                        title="{{ folder }}">
+                    <svg class="recent-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <span class="recent-name">{{ folder.split('/')[-1] }}</span>
+                </button>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Hint -->
+    <div class="browser-hint">
+        <p>Click a folder name to browse into it. Click "Load" to load a study from that folder.</p>
+    </div>
+</div>

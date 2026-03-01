@@ -1,0 +1,212 @@
+<div class="controls-panel" x-data="{
+    targetSpacing: {{ target_spacing|default(1.0) }},
+    processing: {{ processing|default('false')|lower }}
+}">
+    <header class="controls-header">
+        <h2 class="controls-title">Stage 2: Interpolate Volumes</h2>
+        <p class="controls-description">RIFE-based isotropic reconstruction for improved 3D visualization and segmentation</p>
+    </header>
+
+    <!-- Current Spacing Display -->
+    <section class="control-section">
+        <h3 class="section-heading">Current Voxel Spacing</h3>
+        {% if current_spacing %}
+        <div class="spacing-display">
+            <div class="spacing-item">
+                <span class="spacing-label">Z (slice):</span>
+                <span class="spacing-value {{ 'spacing-anisotropic' if current_spacing[0] > 1.5 else '' }}">{{ current_spacing[0]|round(2) }} mm</span>
+            </div>
+            <div class="spacing-item">
+                <span class="spacing-label">Y (coronal):</span>
+                <span class="spacing-value {{ 'spacing-anisotropic' if current_spacing[1] > 1.5 else '' }}">{{ current_spacing[1]|round(2) }} mm</span>
+            </div>
+            <div class="spacing-item">
+                <span class="spacing-label">X (sagittal):</span>
+                <span class="spacing-value {{ 'spacing-anisotropic' if current_spacing[2] > 1.5 else '' }}">{{ current_spacing[2]|round(2) }} mm</span>
+            </div>
+        </div>
+        {% if current_spacing[0] > current_spacing[1] * 1.5 or current_spacing[0] > current_spacing[2] * 1.5 %}
+        <div class="info-message info-warning">
+            <svg class="info-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Significant anisotropy detected. Interpolation recommended for accurate 3D analysis.</span>
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="section-empty">Spacing information not available.</p>
+        {% endif %}
+    </section>
+
+    <!-- Target Spacing Configuration -->
+    <section class="control-section">
+        <h3 class="section-heading">Target Isotropic Spacing</h3>
+        <p class="section-description">Smaller values produce higher resolution but increase processing time and memory usage.</p>
+
+        <div class="control-row">
+            <label class="control-label" for="target-spacing-slider">
+                Target Spacing:
+                <span class="control-value-display" x-text="targetSpacing.toFixed(1) + ' mm'">{{ target_spacing|default(1.0) }} mm</span>
+            </label>
+            <input type="range"
+                   id="target-spacing-slider"
+                   class="control-slider"
+                   min="0.5"
+                   max="3.0"
+                   step="0.1"
+                   x-model="targetSpacing"
+                   aria-label="Target voxel spacing in millimeters"
+                   aria-valuemin="0.5"
+                   aria-valuemax="3.0"
+                   :aria-valuenow="targetSpacing">
+            <input type="number"
+                   class="control-input-number"
+                   min="0.5"
+                   max="3.0"
+                   step="0.1"
+                   x-model="targetSpacing"
+                   aria-label="Target spacing numeric input">
+        </div>
+
+        <!-- Preset Buttons -->
+        <div class="preset-buttons">
+            <button class="preset-button" @click="targetSpacing = 0.5" :class="{ 'active': targetSpacing === 0.5 }">0.5 mm (High)</button>
+            <button class="preset-button" @click="targetSpacing = 1.0" :class="{ 'active': targetSpacing === 1.0 }">1.0 mm (Default)</button>
+            <button class="preset-button" @click="targetSpacing = 1.5" :class="{ 'active': targetSpacing === 1.5 }">1.5 mm (Fast)</button>
+            <button class="preset-button" @click="targetSpacing = 2.0" :class="{ 'active': targetSpacing === 2.0 }">2.0 mm (Draft)</button>
+        </div>
+
+        <!-- Estimated Output -->
+        {% if current_spacing and volume_dimensions %}
+        <div class="estimate-display">
+            <h4 class="estimate-heading">Estimated Output</h4>
+            <dl class="estimate-list">
+                <div class="estimate-item">
+                    <dt>New Dimensions:</dt>
+                    <dd x-text="`${Math.round({{ volume_dimensions[0] }} * {{ current_spacing[0] }} / targetSpacing)} × ${Math.round({{ volume_dimensions[1] }} * {{ current_spacing[1] }} / targetSpacing)} × ${Math.round({{ volume_dimensions[2] }} * {{ current_spacing[2] }} / targetSpacing)}`">
+                        Calculating...
+                    </dd>
+                </div>
+                <div class="estimate-item">
+                    <dt>Approx. Size:</dt>
+                    <dd x-text="`${(Math.round({{ volume_dimensions[0] }} * {{ current_spacing[0] }} / targetSpacing) * Math.round({{ volume_dimensions[1] }} * {{ current_spacing[1] }} / targetSpacing) * Math.round({{ volume_dimensions[2] }} * {{ current_spacing[2] }} / targetSpacing) * 4 / 1024 / 1024).toFixed(0)} MB`">
+                        Calculating...
+                    </dd>
+                </div>
+            </dl>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Model Information -->
+    <section class="control-section">
+        <h3 class="section-heading">Interpolation Model</h3>
+        <div class="model-info-card">
+            <div class="model-header">
+                <h4 class="model-name">RIFE v4.6</h4>
+                <span class="model-badge">Active</span>
+            </div>
+            <p class="model-description">Real-Time Intermediate Flow Estimation. Uses learned optical flow for anatomically plausible slice interpolation.</p>
+            <dl class="model-specs">
+                <div class="spec-item">
+                    <dt>Backend:</dt>
+                    <dd>PyTorch + CUDA</dd>
+                </div>
+                <div class="spec-item">
+                    <dt>Status:</dt>
+                    <dd>{{ 'GPU Available' if gpu_available else 'CPU Fallback' }}</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
+    <!-- Progress Display -->
+    {% if processing %}
+    <section class="control-section">
+        <div id="interpolation-progress">
+            {% include 'components/progress_bar.html' %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Completed Results -->
+    {% if interpolated_spacing %}
+    <section class="control-section">
+        <h3 class="section-heading">Interpolation Complete</h3>
+        <div class="success-message">
+            <svg class="success-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>Volumes successfully interpolated to isotropic spacing.</span>
+        </div>
+
+        <div class="result-summary">
+            <h4 class="result-heading">Output Summary</h4>
+            <dl class="result-list">
+                <div class="result-item">
+                    <dt>New Spacing:</dt>
+                    <dd>{{ interpolated_spacing[0]|round(2) }} × {{ interpolated_spacing[1]|round(2) }} × {{ interpolated_spacing[2]|round(2) }} mm</dd>
+                </div>
+                <div class="result-item">
+                    <dt>Volume Dimensions:</dt>
+                    <dd>{{ interpolated_dimensions[0] }} × {{ interpolated_dimensions[1] }} × {{ interpolated_dimensions[2] }}</dd>
+                </div>
+                <div class="result-item">
+                    <dt>Processing Time:</dt>
+                    <dd>{{ processing_time|round(1) }} seconds</dd>
+                </div>
+                <div class="result-item">
+                    <dt>Phases Processed:</dt>
+                    <dd>{{ phases_processed|join(', ')|capitalize }}</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Actions -->
+    <section class="control-section">
+        <div class="control-actions">
+            {% if not interpolated_spacing %}
+            <button class="button button-primary button-block"
+                    x-bind:disabled="processing"
+                    hx-post="/api/study/interpolate"
+                    :hx-vals="JSON.stringify({target_spacing: targetSpacing})"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Start interpolation process">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span x-show="!processing">Start Interpolation</span>
+                <span x-show="processing" x-cloak>Processing...</span>
+            </button>
+            {% else %}
+            <button class="button button-primary button-block"
+                    hx-get="/api/controls/segment"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Proceed to segmentation stage">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+                Proceed to Segmentation
+            </button>
+            <button class="button button-secondary button-block"
+                    hx-post="/api/study/rerun-interpolate"
+                    hx-target="#controls-panel"
+                    hx-swap="innerHTML"
+                    aria-label="Re-run interpolation with different settings">
+                <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                Re-run with Different Settings
+            </button>
+            {% endif %}
+        </div>
+    </section>
+</div>

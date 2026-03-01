@@ -1,0 +1,224 @@
+# RITE-NOW Docker Compose Configuration
+#
+# Orchestrates RITE-NOW application with GPU support, volume mounts,
+# health checks, and resource management.
+#
+# Usage:
+#   docker-compose -f docker/docker-compose.yml up -d
+#   docker-compose -f docker/docker-compose.yml down
+#   docker-compose -f docker/docker-compose.yml logs -f
+#
+
+version: '3.8'
+
+services:
+  rite-now:
+    # ========================================================================
+    # Build configuration
+    # ========================================================================
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+
+    image: rite-now:latest
+    container_name: rite_now
+
+    # ========================================================================
+    # Network configuration
+    # ========================================================================
+    ports:
+      - "${RITE_NOW_PORT:-8080}:8080"
+
+    hostname: rite-now
+
+    # ========================================================================
+    # Environment variables
+    # ========================================================================
+    environment:
+      # Server settings
+      - RITE_NOW_HOST=0.0.0.0
+      - RITE_NOW_PORT=8080
+      - RITE_NOW_LOG_LEVEL=${RITE_NOW_LOG_LEVEL:-INFO}
+
+      # Data paths
+      - RITE_NOW_DATA_DIR=/data
+      - RITE_NOW_MODEL_DIR=/data/models
+      - RITE_NOW_DICOM_ROOT_PATHS=/dicom
+
+      # GPU settings
+      - RITE_NOW_GPU_DEVICE=${RITE_NOW_GPU_DEVICE:-0}
+      - RITE_NOW_GPU_MEMORY_FRACTION=${RITE_NOW_GPU_MEMORY_FRACTION:-0.9}
+      - RITE_NOW_FORCE_CPU=${RITE_NOW_FORCE_CPU:-false}
+
+      # Pipeline defaults
+      - RITE_NOW_DEFAULT_SPACING=${RITE_NOW_DEFAULT_SPACING:-1.0}
+      - RITE_NOW_INTERPOLATION_MODEL=rife
+      - RITE_NOW_SEGMENTATION_MODEL=totalsegmentator
+
+      # Performance tuning
+      - RITE_NOW_TASK_MAX_CONCURRENT=1
+      - RITE_NOW_TASK_TIMEOUT_SECONDS=3600
+
+      # Security (optional)
+      - RITE_NOW_AUTH_TOKEN=${RITE_NOW_AUTH_TOKEN:-}
+
+    # Load additional variables from .env file
+    env_file:
+      - ../.env
+
+    # ========================================================================
+    # Volume mounts
+    # ========================================================================
+    volumes:
+      # Persistent data directory (studies, models, cache, metrics)
+      - rite-now-data:/data
+
+      # DICOM studies (read-only mount from host)
+      # Customize path in .env or override here
+      - ${RITE_NOW_DICOM_HOST_PATH:-./dicom_studies}:/dicom:ro
+
+      # Optional: Mount custom configuration
+      # - ./custom_config.yaml:/app/config.yaml:ro
+
+      # Optional: Mount logs to host for easy access
+      - ${RITE_NOW_LOG_HOST_PATH:-./logs}:/data/logs
+
+    # ========================================================================
+    # GPU configuration
+    # ========================================================================
+    deploy:
+      resources:
+        limits:
+          # CPU and memory limits
+          cpus: '8'
+          memory: 32G
+
+        reservations:
+          # GPU reservation (requires nvidia-docker)
+          devices:
+            - driver: nvidia
+              count: ${RITE_NOW_GPU_COUNT:-1}
+              capabilities: [gpu, compute, utility]
+
+          # Minimum resources
+          cpus: '4'
+          memory: 16G
+
+    # ========================================================================
+    # Runtime configuration
+    # ========================================================================
+    runtime: nvidia
+
+    # Shared memory size for PyTorch multiprocessing
+    shm_size: '2gb'
+
+    # ========================================================================
+    # Health check
+    # ========================================================================
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    # ========================================================================
+    # Restart policy
+    # ========================================================================
+    restart: unless-stopped
+
+    # ========================================================================
+    # Logging configuration
+    # ========================================================================
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # ========================================================================
+    # Security options
+    # ========================================================================
+    security_opt:
+      - no-new-privileges:true
+
+    # Read-only root filesystem (except writable volumes)
+    # Uncomment if your application doesn't need to write to /app
+    # read_only: true
+
+    # ========================================================================
+    # Additional runtime options
+    # ========================================================================
+    # Use host network for better performance (optional, less secure)
+    # network_mode: "host"
+
+    # Limit PID namespace
+    pids_limit: 200
+
+    # CPU affinity (optional, pin to specific cores)
+    # cpuset: "0-7"
+
+# ============================================================================
+# Named volumes
+# ============================================================================
+volumes:
+  rite-now-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${RITE_NOW_DATA_HOST_PATH:-./data}
+
+# ============================================================================
+# Networks (optional, for multi-container setups)
+# ============================================================================
+# networks:
+#   rite-now-network:
+#     driver: bridge
+
+# ============================================================================
+# Additional services (optional)
+# ============================================================================
+#
+# Uncomment to add monitoring, reverse proxy, or other services
+#
+# nginx:
+#   image: nginx:alpine
+#   container_name: rite_now_proxy
+#   ports:
+#     - "80:80"
+#     - "443:443"
+#   volumes:
+#     - ./nginx.conf:/etc/nginx/nginx.conf:ro
+#     - ./ssl:/etc/nginx/ssl:ro
+#   depends_on:
+#     - rite-now
+#   restart: unless-stopped
+#
+# prometheus:
+#   image: prom/prometheus:latest
+#   container_name: rite_now_prometheus
+#   ports:
+#     - "9090:9090"
+#   volumes:
+#     - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+#     - prometheus-data:/prometheus
+#   command:
+#     - '--config.file=/etc/prometheus/prometheus.yml'
+#     - '--storage.tsdb.path=/prometheus'
+#   restart: unless-stopped
+#
+# grafana:
+#   image: grafana/grafana:latest
+#   container_name: rite_now_grafana
+#   ports:
+#     - "3000:3000"
+#   volumes:
+#     - grafana-data:/var/lib/grafana
+#   environment:
+#     - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+#   depends_on:
+#     - prometheus
+#   restart: unless-stopped
