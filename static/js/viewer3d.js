@@ -1,5 +1,5 @@
 /**
- * viewer3d.js - VTK.js 3D Volume Viewer for RITE-NOW
+ * viewer3d.js - VTK.js 3D Volume Viewer for PRISM
  *
  * Handles 3D volume rendering with support for volume rendering, surface rendering,
  * MIP (Maximum Intensity Projection), camera presets, structure visibility,

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-RITE-NOW (Renal Imaging Technology Enhancement — Networked Optimized Workflow) is a Python web application for advanced CT scan analysis of renal cell carcinoma. It replaces the prior RITE_AID system with a streamlined ~45-file architecture organized around a six-stage sequential processing pipeline:
+PRISM (Phase Resolved Isotropic Subtraction Mapping) is a Python web application for advanced CT scan analysis of renal cell carcinoma. It replaces the prior RITE_AID system with a streamlined ~45-file architecture organized around a six-stage sequential processing pipeline:
 
 1. **Load** — Import DICOM study, auto-detect contrast phases (noncontrast/arterial/venous)
 2. **Interpolate** — RIFE-based isotropic reconstruction (default 1mm target spacing)
@@ -35,7 +35,7 @@ python scripts/download_models.py --all   # RIFE weights + KiTS21 nnU-Net weight
 cp .env.example .env                      # Configure paths, GPU device, etc.
 
 # Run
-python -m rite_now.main                   # Serves at http://127.0.0.1:8080
+python -m prism.main                   # Serves at http://127.0.0.1:8090
 
 # Tests
 pytest                                    # Full suite
@@ -44,7 +44,7 @@ pytest -k "test_name"                     # Single test by name
 
 # Linting
 black --check .                           # 88-char line width
-mypy rite_now/                            # Type checking
+mypy prism/                            # Type checking
 
 # GPU verification
 python -c "import torch; print(f'CUDA: {torch.cuda.is_available()}')"
@@ -56,7 +56,7 @@ docker-compose -f docker/docker-compose.yml up
 ## Architecture — Key Packages
 
 ```
-rite_now/
+prism/
 ├── core/          # App factory, config (.env), pipeline state machine, exceptions, logging
 ├── imaging/       # DICOM loading, phase classification, RIFE interpolation,
 │                  # segmentation (TotalSeg/nnU-Net), smart mask editor, registration, subtraction
@@ -79,7 +79,7 @@ rite_now/
 
 ## Environment Configuration
 
-All config via `.env` — key variables: `RITE_NOW_DATA_DIR`, `RITE_NOW_MODEL_DIR`, `RITE_NOW_GPU_DEVICE`, `RITE_NOW_DEFAULT_SPACING`, `RITE_NOW_DICOM_ROOT_PATHS`, `RITE_NOW_AUTH_TOKEN`, `RITE_NOW_HOST`, `RITE_NOW_PORT`.
+All config via `.env` — key variables: `PRISM_DATA_DIR`, `PRISM_MODEL_DIR`, `PRISM_GPU_DEVICE`, `PRISM_DEFAULT_SPACING`, `PRISM_DICOM_ROOT_PATHS`, `PRISM_AUTH_TOKEN`, `PRISM_HOST`, `PRISM_PORT`.
 
 ## Development Rules (from rules.txt)
 

@@ -1,6 +1,6 @@
-# RITE-NOW Scripts and Docker Setup
+# PRISM Scripts and Docker Setup
 
-This directory contains production-ready scripts for setting up, managing, and deploying RITE-NOW.
+This directory contains production-ready scripts for setting up, managing, and deploying PRISM.
 
 ## Quick Start
 
@@ -76,7 +76,7 @@ python scripts/download_models.py --totalsegmentator
 python scripts/download_models.py --kits21
 
 # Custom model directory
-RITE_NOW_MODEL_DIR=/custom/path python scripts/download_models.py --all
+PRISM_MODEL_DIR=/custom/path python scripts/download_models.py --all
 ```
 
 **Features:**
@@ -173,21 +173,21 @@ bash scripts/start.sh --reload
 - Loads configuration from `.env`
 - Checks if already running (reads PID file)
 - Runs pre-flight verification check
-- Writes PID to `{DATA_DIR}/rite_now.pid`
-- Logs to `{DATA_DIR}/logs/rite_now.log` in daemon mode
+- Writes PID to `{DATA_DIR}/prism.pid`
+- Logs to `{DATA_DIR}/logs/prism.log` in daemon mode
 - Prints access URL on startup
 
 **Environment Variables:**
-- `RITE_NOW_HOST`: Server bind address (default: 127.0.0.1)
-- `RITE_NOW_PORT`: Server port (default: 8080)
-- `RITE_NOW_LOG_LEVEL`: Log level (default: INFO)
-- `RITE_NOW_DATA_DIR`: Data directory (default: ./data)
+- `PRISM_HOST`: Server bind address (default: 127.0.0.1)
+- `PRISM_PORT`: Server port (default: 8080)
+- `PRISM_LOG_LEVEL`: Log level (default: INFO)
+- `PRISM_DATA_DIR`: Data directory (default: ./data)
 
 ---
 
 ### `stop.sh`
 
-Gracefully stops RITE-NOW application running in daemon mode.
+Gracefully stops PRISM application running in daemon mode.
 
 **Usage:**
 ```bash
@@ -195,7 +195,7 @@ bash scripts/stop.sh
 ```
 
 **Shutdown Process:**
-1. Reads PID from `{DATA_DIR}/rite_now.pid`
+1. Reads PID from `{DATA_DIR}/prism.pid`
 2. Sends SIGTERM for graceful shutdown
 3. Waits up to 10 seconds
 4. Sends SIGKILL if still running
@@ -240,35 +240,35 @@ python scripts/first_time_setup.py
 
 ```bash
 # Build with default settings
-docker build -t rite-now:latest -f docker/Dockerfile .
+docker build -t prism:latest -f docker/Dockerfile .
 
 # Build without model baking (faster build, models downloaded at runtime)
-docker build --target application -t rite-now:latest -f docker/Dockerfile .
+docker build --target application -t prism:latest -f docker/Dockerfile .
 
 # Multi-platform build
-docker buildx build --platform linux/amd64,linux/arm64 -t rite-now:latest -f docker/Dockerfile .
+docker buildx build --platform linux/amd64,linux/arm64 -t prism:latest -f docker/Dockerfile .
 ```
 
 ### Running the Container
 
 ```bash
 # Simple run
-docker run --gpus all -p 8080:8080 rite-now:latest
+docker run --gpus all -p 8080:8080 prism:latest
 
 # With volume mounts
 docker run --gpus all \
   -p 8080:8080 \
   -v $(pwd)/data:/data \
   -v /mnt/dicom_studies:/dicom:ro \
-  rite-now:latest
+  prism:latest
 
 # With environment variables
 docker run --gpus all \
   -p 8080:8080 \
-  -e RITE_NOW_GPU_DEVICE=0 \
-  -e RITE_NOW_LOG_LEVEL=DEBUG \
+  -e PRISM_GPU_DEVICE=0 \
+  -e PRISM_LOG_LEVEL=DEBUG \
   -v $(pwd)/data:/data \
-  rite-now:latest
+  prism:latest
 ```
 
 ### Using Docker Compose
@@ -301,10 +301,10 @@ The `docker-compose.yml` includes:
 
 **Required Environment Variables in `.env`:**
 ```bash
-RITE_NOW_PORT=8080
-RITE_NOW_GPU_DEVICE=0
-RITE_NOW_DICOM_HOST_PATH=/mnt/imaging_data
-RITE_NOW_DATA_HOST_PATH=./data
+PRISM_PORT=8080
+PRISM_GPU_DEVICE=0
+PRISM_DICOM_HOST_PATH=/mnt/imaging_data
+PRISM_DATA_HOST_PATH=./data
 ```
 
 ### Dockerfile Multi-Stage Build
@@ -352,7 +352,7 @@ python -c "import torch; print(torch.cuda.is_available())"
 sudo lsof -i :8080
 
 # Kill the process or change port in .env
-RITE_NOW_PORT=8081
+PRISM_PORT=8081
 ```
 
 ### "Model download failed" Error
@@ -411,13 +411,13 @@ All scripts respect the following environment variables (set in `.env`):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RITE_NOW_HOST` | 127.0.0.1 | Server bind address |
-| `RITE_NOW_PORT` | 8080 | Server port |
-| `RITE_NOW_DATA_DIR` | ./data | Data directory path |
-| `RITE_NOW_MODEL_DIR` | {DATA_DIR}/models | Model weights directory |
-| `RITE_NOW_GPU_DEVICE` | 0 | CUDA device index |
-| `RITE_NOW_LOG_LEVEL` | INFO | Logging verbosity |
-| `RITE_NOW_FORCE_CPU` | false | Disable GPU (CPU-only mode) |
+| `PRISM_HOST` | 127.0.0.1 | Server bind address |
+| `PRISM_PORT` | 8080 | Server port |
+| `PRISM_DATA_DIR` | ./data | Data directory path |
+| `PRISM_MODEL_DIR` | {DATA_DIR}/models | Model weights directory |
+| `PRISM_GPU_DEVICE` | 0 | CUDA device index |
+| `PRISM_LOG_LEVEL` | INFO | Logging verbosity |
+| `PRISM_FORCE_CPU` | false | Disable GPU (CPU-only mode) |
 
 See `.env.example` for complete list.
 
@@ -454,8 +454,8 @@ pytest tests/ -v
 
 ```bash
 source venv/bin/activate
-black rite_now/
-mypy rite_now/
+black prism/
+mypy prism/
 ```
 
 ---
@@ -463,15 +463,15 @@ mypy rite_now/
 ## Production Deployment Checklist
 
 - [ ] Review and customize `.env` configuration
-- [ ] Set `RITE_NOW_HOST=0.0.0.0` for network access
+- [ ] Set `PRISM_HOST=0.0.0.0` for network access
 - [ ] Configure firewall to allow port 8080
-- [ ] Set strong `RITE_NOW_AUTH_TOKEN` for authentication
+- [ ] Set strong `PRISM_AUTH_TOKEN` for authentication
 - [ ] Configure DICOM root paths
 - [ ] Verify GPU is detected: `nvidia-smi`
 - [ ] Download all models: `python scripts/download_models.py --all`
 - [ ] Run verification: `python scripts/verify_installation.py`
 - [ ] Test startup: `bash scripts/start.sh --daemon`
-- [ ] Check logs: `tail -f data/logs/rite_now.log`
+- [ ] Check logs: `tail -f data/logs/prism.log`
 - [ ] Verify access: `curl http://localhost:8080/health`
 - [ ] Set up log rotation for production logs
 - [ ] Configure backup schedule for data directory
@@ -483,11 +483,11 @@ mypy rite_now/
 
 - **Verification Issues:** Run `python scripts/verify_installation.py` for detailed diagnostics
 - **Model Downloads:** Check `data/models/` for downloaded weights
-- **Application Logs:** Check `data/logs/rite_now.log`
+- **Application Logs:** Check `data/logs/prism.log`
 - **GPU Issues:** Run `nvidia-smi` and check CUDA availability
 - **Port Conflicts:** Check with `sudo lsof -i :8080`
 
 For more information, see:
 - `README.md` - Main project documentation
-- `RITE_NOW_Program_Design_Document.md` - Architecture details
-- `RITE_NOW_Software_Design_Document.md` - Implementation specifications
+- `PRISM_Program_Design_Document.md` - Architecture details
+- `PRISM_Software_Design_Document.md` - Implementation specifications

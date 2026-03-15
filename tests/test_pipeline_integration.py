@@ -1,5 +1,5 @@
 """
-Integration tests for the RITE-NOW pipeline.
+Integration tests for the PRISM pipeline.
 
 Tests cover:
 - Pipeline stage ordering enforcement

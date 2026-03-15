@@ -6,17 +6,16 @@
     zoomLevel: 100,
     overlayEnabled: {{ overlay_enabled|default('false')|lower }},
     cursorHU: null
-}">
+}" x-init="$watch('currentSlice', val => updateSlice(val))">
     <!-- Canvas Container -->
     <div class="canvas-container">
-        <canvas id="viewer2d-canvas"
-                class="viewer-canvas"
-                width="512"
-                height="512"
-                role="img"
-                aria-label="2D slice viewer"
-                @mousemove="updateCursorHU($event)">
-        </canvas>
+        <div id="viewer2d-canvas"
+             class="viewer-canvas"
+             role="img"
+             aria-label="2D slice viewer"
+             @mousemove="cursorHU = updateCursorHU($event)">
+        </div>
+        <canvas id="roi-overlay-canvas" class="roi-overlay-canvas"></canvas>
 
         <!-- Overlay Annotations -->
         <div class="canvas-overlay">
@@ -86,7 +85,6 @@
                        min="0"
                        :max="maxSlice - 1"
                        x-model="currentSlice"
-                       @input="updateSlice(currentSlice)"
                        aria-label="Navigate through slices"
                        aria-valuemin="0"
                        :aria-valuemax="maxSlice - 1"
@@ -159,7 +157,7 @@
                                max="2000"
                                step="10"
                                x-model="windowCenter"
-                               @input="updateWindowLevel()"
+                               @input="updateWindowLevel(windowCenter, windowWidth)"
                                aria-label="Window center">
                         <span class="control-value" x-text="windowCenter">{{ window_center|default(40) }}</span>
                     </label>
@@ -171,15 +169,15 @@
                                max="4000"
                                step="10"
                                x-model="windowWidth"
-                               @input="updateWindowLevel()"
+                               @input="updateWindowLevel(windowCenter, windowWidth)"
                                aria-label="Window width">
                         <span class="control-value" x-text="windowWidth">{{ window_width|default(400) }}</span>
                     </label>
                     <div class="preset-buttons">
-                        <button class="preset-button" @click="setPreset(40, 400)" title="Soft tissue">Soft</button>
-                        <button class="preset-button" @click="setPreset(60, 360)" title="Kidney">Kidney</button>
-                        <button class="preset-button" @click="setPreset(300, 1500)" title="Bone">Bone</button>
-                        <button class="preset-button" @click="setPreset(-600, 1500)" title="Lung">Lung</button>
+                        <button class="preset-button" @click="windowCenter = 40; windowWidth = 400; setPreset(40, 400)" title="Soft tissue">Soft</button>
+                        <button class="preset-button" @click="windowCenter = 60; windowWidth = 360; setPreset(60, 360)" title="Kidney">Kidney</button>
+                        <button class="preset-button" @click="windowCenter = 300; windowWidth = 1500; setPreset(300, 1500)" title="Bone">Bone</button>
+                        <button class="preset-button" @click="windowCenter = -600; windowWidth = 1500; setPreset(-600, 1500)" title="Lung">Lung</button>
                     </div>
                 </div>
             </details>
@@ -202,43 +200,23 @@
                     </svg>
                 </button>
                 <button class="control-button-sm" @click="zoomLevel = 100" aria-label="Reset zoom">Reset</button>
+                <button class="control-button-sm" @click="saveSlice()" aria-label="Save current slice as PNG" title="Save slice as PNG">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </button>
             </label>
         </div>
 
         <!-- Overlay Toggle -->
         <div class="control-group control-group-compact">
             <label class="control-checkbox">
-                <input type="checkbox" x-model="overlayEnabled" @change="toggleOverlay()">
+                <input type="checkbox" x-model="overlayEnabled" @change="toggleOverlay(overlayEnabled)">
                 <span>Show Subtraction Overlay</span>
             </label>
         </div>
     </div>
 </div>
 
-<script>
-    function updateCursorHU(event) {
-        // This would be implemented in viewer2d.js
-        // Updates the HU value at cursor position
-    }
-
-    function updateSlice(slice) {
-        // This would be implemented in viewer2d.js
-        // Loads and displays the selected slice
-    }
-
-    function updateWindowLevel() {
-        // This would be implemented in viewer2d.js
-        // Applies window/level to current slice
-    }
-
-    function setPreset(center, width) {
-        this.windowCenter = center;
-        this.windowWidth = width;
-        this.updateWindowLevel();
-    }
-
-    function toggleOverlay() {
-        // This would be implemented in viewer2d.js
-        // Toggles subtraction color overlay
-    }
-</script>

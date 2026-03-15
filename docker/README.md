@@ -1,6 +1,6 @@
-# RITE-NOW Docker Deployment Guide
+# PRISM Docker Deployment Guide
 
-This directory contains production-ready Docker configuration for deploying RITE-NOW in containerized environments.
+This directory contains production-ready Docker configuration for deploying PRISM in containerized environments.
 
 ## Quick Start
 
@@ -38,13 +38,13 @@ docker-compose -f docker/docker-compose.yml up -d
 
 ```bash
 # Standard build (includes model download during build)
-docker build -t rite-now:latest -f docker/Dockerfile .
+docker build -t prism:latest -f docker/Dockerfile .
 
 # Fast build (skip model download, models will download at runtime)
-docker build --target application -t rite-now:latest -f docker/Dockerfile .
+docker build --target application -t prism:latest -f docker/Dockerfile .
 
 # Build with custom tag
-docker build -t rite-now:v2.0 -f docker/Dockerfile .
+docker build -t prism:v2.0 -f docker/Dockerfile .
 ```
 
 **Build Arguments:**
@@ -53,7 +53,7 @@ docker build -t rite-now:v2.0 -f docker/Dockerfile .
 **Image Layers:**
 1. Base: CUDA runtime + Python 3.11 + system dependencies
 2. Dependencies: Python packages from requirements.txt
-3. Application: RITE-NOW source code
+3. Application: PRISM source code
 4. Models: Pretrained model weights (RIFE, TotalSegmentator, KiTS21)
 5. Final: Production configuration with non-root user
 
@@ -64,7 +64,7 @@ docker build -t rite-now:v2.0 -f docker/Dockerfile .
 #### Basic Run
 
 ```bash
-docker run --gpus all -p 8080:8080 rite-now:latest
+docker run --gpus all -p 8080:8080 prism:latest
 ```
 
 #### With Volume Mounts
@@ -74,8 +74,8 @@ docker run --gpus all \
   -p 8080:8080 \
   -v $(pwd)/data:/data \
   -v /mnt/dicom_studies:/dicom:ro \
-  --name rite-now \
-  rite-now:latest
+  --name prism \
+  prism:latest
 ```
 
 #### With Environment Configuration
@@ -83,12 +83,12 @@ docker run --gpus all \
 ```bash
 docker run --gpus all \
   -p 8080:8080 \
-  -e RITE_NOW_GPU_DEVICE=0 \
-  -e RITE_NOW_LOG_LEVEL=DEBUG \
-  -e RITE_NOW_DEFAULT_SPACING=1.0 \
+  -e PRISM_GPU_DEVICE=0 \
+  -e PRISM_LOG_LEVEL=DEBUG \
+  -e PRISM_DEFAULT_SPACING=1.0 \
   -v $(pwd)/data:/data \
-  --name rite-now \
-  rite-now:latest
+  --name prism \
+  prism:latest
 ```
 
 #### Daemon Mode (Background)
@@ -98,11 +98,11 @@ docker run -d --gpus all \
   -p 8080:8080 \
   -v $(pwd)/data:/data \
   --restart unless-stopped \
-  --name rite-now \
-  rite-now:latest
+  --name prism \
+  prism:latest
 
 # View logs
-docker logs -f rite-now
+docker logs -f prism
 ```
 
 ---
@@ -119,7 +119,7 @@ docker-compose -f docker/docker-compose.yml up -d
 docker-compose -f docker/docker-compose.yml up
 
 # Start specific service
-docker-compose -f docker/docker-compose.yml up rite-now
+docker-compose -f docker/docker-compose.yml up prism
 ```
 
 ### Managing Services
@@ -129,7 +129,7 @@ docker-compose -f docker/docker-compose.yml up rite-now
 docker-compose -f docker/docker-compose.yml logs -f
 
 # View logs for specific service
-docker-compose -f docker/docker-compose.yml logs -f rite-now
+docker-compose -f docker/docker-compose.yml logs -f prism
 
 # Stop services
 docker-compose -f docker/docker-compose.yml stop
@@ -161,23 +161,23 @@ Set in `.env` file at project root or in `docker-compose.yml`:
 
 ```bash
 # Server
-RITE_NOW_HOST=0.0.0.0
-RITE_NOW_PORT=8080
-RITE_NOW_LOG_LEVEL=INFO
+PRISM_HOST=0.0.0.0
+PRISM_PORT=8080
+PRISM_LOG_LEVEL=INFO
 
 # GPU
-RITE_NOW_GPU_DEVICE=0
-RITE_NOW_GPU_MEMORY_FRACTION=0.9
+PRISM_GPU_DEVICE=0
+PRISM_GPU_MEMORY_FRACTION=0.9
 
 # Paths
-RITE_NOW_DATA_DIR=/data
-RITE_NOW_MODEL_DIR=/data/models
-RITE_NOW_DICOM_ROOT_PATHS=/dicom
+PRISM_DATA_DIR=/data
+PRISM_MODEL_DIR=/data/models
+PRISM_DICOM_ROOT_PATHS=/dicom
 
 # Pipeline
-RITE_NOW_DEFAULT_SPACING=1.0
-RITE_NOW_INTERPOLATION_MODEL=rife
-RITE_NOW_SEGMENTATION_MODEL=totalsegmentator
+PRISM_DEFAULT_SPACING=1.0
+PRISM_INTERPOLATION_MODEL=rife
+PRISM_SEGMENTATION_MODEL=totalsegmentator
 ```
 
 ### Volume Mounts
@@ -192,11 +192,11 @@ The container expects these mount points:
 
 **Example `.env` for Docker Compose:**
 ```bash
-RITE_NOW_PORT=8080
-RITE_NOW_GPU_DEVICE=0
-RITE_NOW_DICOM_HOST_PATH=/mnt/imaging_data
-RITE_NOW_DATA_HOST_PATH=./data
-RITE_NOW_LOG_HOST_PATH=./logs
+PRISM_PORT=8080
+PRISM_GPU_DEVICE=0
+PRISM_DICOM_HOST_PATH=/mnt/imaging_data
+PRISM_DATA_HOST_PATH=./data
+PRISM_LOG_HOST_PATH=./logs
 ```
 
 ---
@@ -232,11 +232,11 @@ deploy:
 ```bash
 # Via environment variable
 docker run --gpus all \
-  -e RITE_NOW_GPU_DEVICE=1 \
-  rite-now:latest
+  -e PRISM_GPU_DEVICE=1 \
+  prism:latest
 
 # Via docker --gpus flag
-docker run --gpus '"device=1"' rite-now:latest
+docker run --gpus '"device=1"' prism:latest
 ```
 
 ### CPU-Only Mode
@@ -244,8 +244,8 @@ docker run --gpus '"device=1"' rite-now:latest
 ```bash
 # Remove --gpus flag and set environment variable
 docker run \
-  -e RITE_NOW_FORCE_CPU=true \
-  rite-now:latest
+  -e PRISM_FORCE_CPU=true \
+  prism:latest
 ```
 
 ---
@@ -265,7 +265,7 @@ docker ps
 # Look for "healthy" in STATUS column
 
 # Detailed health status
-docker inspect --format='{{json .State.Health}}' rite-now | jq
+docker inspect --format='{{json .State.Health}}' prism | jq
 ```
 
 ---
@@ -294,7 +294,7 @@ docker run --gpus all \
   --cpus=8 \
   --memory=32g \
   --memory-reservation=16g \
-  rite-now:latest
+  prism:latest
 ```
 
 ### Shared Memory
@@ -304,7 +304,7 @@ For PyTorch multiprocessing:
 ```bash
 docker run --gpus all \
   --shm-size=2g \
-  rite-now:latest
+  prism:latest
 ```
 
 ---
@@ -315,10 +315,10 @@ docker run --gpus all \
 
 ```bash
 # Map container port 8080 to host port 80
-docker run --gpus all -p 80:8080 rite-now:latest
+docker run --gpus all -p 80:8080 prism:latest
 
 # Map to specific host interface
-docker run --gpus all -p 192.168.1.100:8080:8080 rite-now:latest
+docker run --gpus all -p 192.168.1.100:8080:8080 prism:latest
 ```
 
 ### Host Network Mode
@@ -328,13 +328,13 @@ For maximum network performance (less secure):
 ```bash
 docker run --gpus all \
   --network host \
-  rite-now:latest
+  prism:latest
 ```
 
 In `docker-compose.yml`:
 ```yaml
 services:
-  rite-now:
+  prism:
     network_mode: "host"
 ```
 
@@ -344,10 +344,10 @@ services:
 
 ### Non-Root User
 
-The container runs as user `rite_now` (UID 1000) by default:
+The container runs as user `prism` (UID 1000) by default:
 
 ```dockerfile
-USER rite_now
+USER prism
 ```
 
 ### Read-Only Root Filesystem
@@ -368,11 +368,11 @@ echo "my_secret_token" | docker secret create auth_token -
 
 # Use in docker-compose.yml
 services:
-  rite-now:
+  prism:
     secrets:
       - auth_token
     environment:
-      - RITE_NOW_AUTH_TOKEN_FILE=/run/secrets/auth_token
+      - PRISM_AUTH_TOKEN_FILE=/run/secrets/auth_token
 
 secrets:
   auth_token:
@@ -387,10 +387,10 @@ secrets:
 
 ```bash
 # Check logs
-docker logs rite-now
+docker logs prism
 
 # Check health status
-docker inspect rite-now | grep -A 20 Health
+docker inspect prism | grep -A 20 Health
 
 # Check if port is already in use
 sudo lsof -i :8080
@@ -423,7 +423,7 @@ sudo systemctl restart docker
 
 ```bash
 # Check container memory usage
-docker stats rite-now
+docker stats prism
 
 # Increase memory limit in docker-compose.yml
 deploy:
@@ -433,7 +433,7 @@ deploy:
 
 # Or reduce GPU memory fraction
 environment:
-  - RITE_NOW_GPU_MEMORY_FRACTION=0.7
+  - PRISM_GPU_MEMORY_FRACTION=0.7
 ```
 
 ### Model Download Fails
@@ -441,7 +441,7 @@ environment:
 ```bash
 # Download models on host and mount
 python scripts/download_models.py --all
-docker run --gpus all -v $(pwd)/models:/data/models rite-now:latest
+docker run --gpus all -v $(pwd)/models:/data/models prism:latest
 ```
 
 ### Permission Denied on Volumes
@@ -451,7 +451,7 @@ docker run --gpus all -v $(pwd)/models:/data/models rite-now:latest
 sudo chown -R 1000:1000 ./data
 
 # Or run container with specific user
-docker run --gpus all --user $(id -u):$(id -g) rite-now:latest
+docker run --gpus all --user $(id -u):$(id -g) prism:latest
 ```
 
 ---
@@ -465,11 +465,11 @@ docker run --gpus all --user $(id -u):$(id -g) rite-now:latest
 docker swarm init
 
 # Deploy stack
-docker stack deploy -c docker/docker-compose.yml rite-now
+docker stack deploy -c docker/docker-compose.yml prism
 
 # Check services
 docker service ls
-docker service logs rite-now_rite-now
+docker service logs prism_prism
 ```
 
 ### Kubernetes
@@ -480,20 +480,20 @@ Example `deployment.yaml`:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: rite-now
+  name: prism
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: rite-now
+      app: prism
   template:
     metadata:
       labels:
-        app: rite-now
+        app: prism
     spec:
       containers:
-      - name: rite-now
-        image: rite-now:latest
+      - name: prism
+        image: prism:latest
         ports:
         - containerPort: 8080
         resources:
@@ -514,7 +514,7 @@ spec:
       volumes:
       - name: data
         persistentVolumeClaim:
-          claimName: rite-now-data
+          claimName: prism-data
       - name: dicom
         hostPath:
           path: /mnt/imaging_data
@@ -535,31 +535,31 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./ssl:/etc/nginx/ssl:ro
     depends_on:
-      - rite-now
+      - prism
 ```
 
 Example `nginx.conf`:
 
 ```nginx
-upstream rite-now {
-    server rite-now:8080;
+upstream prism {
+    server prism:8080;
 }
 
 server {
     listen 80;
-    server_name rite-now.example.com;
+    server_name prism.example.com;
     return 301 https://$server_name$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name rite-now.example.com;
+    server_name prism.example.com;
 
     ssl_certificate /etc/nginx/ssl/cert.pem;
     ssl_certificate_key /etc/nginx/ssl/key.pem;
 
     location / {
-        proxy_pass http://rite-now;
+        proxy_pass http://prism;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -579,20 +579,20 @@ server {
 
 ```bash
 # Follow logs
-docker-compose logs -f rite-now
+docker-compose logs -f prism
 
 # Last 100 lines
-docker-compose logs --tail=100 rite-now
+docker-compose logs --tail=100 prism
 
 # Search logs
-docker-compose logs rite-now | grep ERROR
+docker-compose logs prism | grep ERROR
 ```
 
 ### Resource Usage
 
 ```bash
 # Real-time stats
-docker stats rite-now
+docker stats prism
 
 # GPU usage (from host)
 nvidia-smi -l 1
@@ -641,15 +641,15 @@ docker-compose -f docker/docker-compose.yml up -d
 ```bash
 # Backup data volume
 docker run --rm \
-  -v rite-now-data:/data \
+  -v prism-data:/data \
   -v $(pwd)/backups:/backup \
-  alpine tar czf /backup/rite-now-data-$(date +%Y%m%d).tar.gz /data
+  alpine tar czf /backup/prism-data-$(date +%Y%m%d).tar.gz /data
 
 # Restore
 docker run --rm \
-  -v rite-now-data:/data \
+  -v prism-data:/data \
   -v $(pwd)/backups:/backup \
-  alpine tar xzf /backup/rite-now-data-20260206.tar.gz -C /
+  alpine tar xzf /backup/prism-data-20260206.tar.gz -C /
 ```
 
 ### Cleanup
@@ -679,7 +679,7 @@ docker system prune -a --volumes
 DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile .
 
 # Use build cache
-docker build --cache-from rite-now:latest -t rite-now:latest -f docker/Dockerfile .
+docker build --cache-from prism:latest -t prism:latest -f docker/Dockerfile .
 ```
 
 ### Optimize Runtime Performance
@@ -687,7 +687,7 @@ docker build --cache-from rite-now:latest -t rite-now:latest -f docker/Dockerfil
 ```yaml
 # docker-compose.yml
 services:
-  rite-now:
+  prism:
     # Pin to specific CPU cores
     cpuset: "0-7"
 
@@ -696,7 +696,7 @@ services:
 
     # Set GPU memory fraction
     environment:
-      - RITE_NOW_GPU_MEMORY_FRACTION=0.95
+      - PRISM_GPU_MEMORY_FRACTION=0.95
 ```
 
 ---
@@ -704,10 +704,10 @@ services:
 ## Support
 
 For issues or questions:
-- Check logs: `docker-compose logs rite-now`
+- Check logs: `docker-compose logs prism`
 - Verify health: `docker ps` (should show "healthy")
-- Test GPU: `docker exec rite-now nvidia-smi`
-- Run verification: `docker exec rite-now python scripts/verify_installation.py`
+- Test GPU: `docker exec prism nvidia-smi`
+- Run verification: `docker exec prism python scripts/verify_installation.py`
 
 For more information, see:
 - `../scripts/README.md` - Script documentation

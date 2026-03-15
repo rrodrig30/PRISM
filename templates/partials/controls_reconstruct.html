@@ -169,6 +169,8 @@
                 hx-post="/api/study/export"
                 :hx-vals="JSON.stringify({format: exportFormat, description: exportDescription})"
                 hx-include="[name^='export_'], [name='deidentify']"
+                hx-target="#export-result"
+                hx-swap="innerHTML"
                 aria-label="Export study data">
             <svg class="button-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -177,6 +179,7 @@
             </svg>
             Export Study
         </button>
+        <div id="export-result"></div>
     </section>
 
     <!-- Export History -->
@@ -213,7 +216,7 @@
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
             <h3 class="completion-title">Pipeline Complete</h3>
-            <p class="completion-text">All six stages of the RITE-NOW pipeline have been successfully completed. You can now export your results or start a new study.</p>
+            <p class="completion-text">All six stages of the PRISM pipeline have been successfully completed. You can now export your results or start a new study.</p>
         </div>
 
         <div class="control-actions">
@@ -233,28 +236,56 @@
 
 <script>
     function updateRenderMode() {
+        var el = document.querySelector('[x-data]');
+        var mode = el ? Alpine.$data(el).renderMode : 'volume';
         window.dispatchEvent(new CustomEvent('renderModeChange', {
-            detail: { mode: this.renderMode }
+            detail: { mode: mode }
         }));
     }
 
     function updateStructureVisibility() {
-        // Implemented in viewer3d.js
+        var checked = [];
+        document.querySelectorAll('.structure-checklist input[type="checkbox"]:checked').forEach(function(cb) {
+            checked.push(parseInt(cb.value));
+        });
+        window.dispatchEvent(new CustomEvent('structureVisibilityChange', {
+            detail: { visibleLabels: checked }
+        }));
     }
 
     function toggleOverlay() {
-        // Implemented in viewer3d.js
+        var el = document.querySelector('[x-data]');
+        var enabled = el ? Alpine.$data(el).overlayEnabled : false;
+        window.dispatchEvent(new CustomEvent('overlayToggle', {
+            detail: { enabled: enabled }
+        }));
     }
 
     function updateOpacity(event) {
-        // Implemented in viewer3d.js
+        var value = parseFloat(event.target.value);
+        event.target.nextElementSibling.textContent = Math.round(value * 100) + '%';
+        window.dispatchEvent(new CustomEvent('opacityChange', {
+            detail: { opacity: value }
+        }));
     }
 
     function updateThreshold(event) {
-        // Implemented in viewer3d.js
+        var value = parseInt(event.target.value);
+        event.target.nextElementSibling.textContent = value;
+        window.dispatchEvent(new CustomEvent('thresholdChange', {
+            detail: { threshold: value }
+        }));
     }
 
     function captureSnapshot() {
-        // Implemented in viewer3d.js
+        var canvas3d = document.querySelector('#viewer3d-canvas canvas');
+        if (!canvas3d) {
+            console.warn('[Reconstruct] No 3D canvas found for snapshot');
+            return;
+        }
+        var link = document.createElement('a');
+        link.download = 'snapshot_3d.png';
+        link.href = canvas3d.toDataURL('image/png');
+        link.click();
     }
 </script>

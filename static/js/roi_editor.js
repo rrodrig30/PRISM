@@ -1,5 +1,5 @@
 /**
- * roi_editor.js - ROI Drawing Tools for RITE-NOW
+ * roi_editor.js - ROI Drawing Tools for PRISM
  *
  * Provides interactive drawing tools for Region of Interest (ROI) selection
  * on 2D slices for mask editing (Stage 4). Supports rectangle, ellipse, and
@@ -690,7 +690,7 @@ class ROIEditor {
    * @private
    */
   dispatchROICompleteEvent(roi) {
-    const event = new CustomEvent('rite-now:roi-complete', {
+    const event = new CustomEvent('prism:roi-complete', {
       detail: {
         roi,
         bounds: roi.tool !== 'freehand' ? this.getROIBounds() : null,

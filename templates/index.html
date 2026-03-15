@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}RITE-NOW - Medical Imaging Pipeline{% endblock %}
+{% block title %}PRISM - Medical Imaging Pipeline{% endblock %}
 
 {% block scripts %}
 <script>
@@ -41,32 +41,39 @@
     // 2D Viewer Initialization and Management
     // ================================================================
     var _viewer2d = null;
+    var _viewerInitPromise = null;
 
     function initViewer() {
-        if (_viewer2d) return;
+        if (_viewerInitPromise) return _viewerInitPromise;
         if (typeof Viewer2D === 'undefined') {
             console.warn('[App] Viewer2D class not available');
-            return;
+            return Promise.reject(new Error('Viewer2D not available'));
         }
         _viewer2d = new Viewer2D();
         window._viewer2d = _viewer2d;
 
-        _viewer2d.init('viewer2d-canvas').then(function() {
+        _viewerInitPromise = _viewer2d.init('viewer2d-canvas').then(function() {
             console.log('[App] 2D Viewer initialized');
         }).catch(function(err) {
             // Canvas might not be visible yet (x-cloak), that's OK
             console.warn('[App] Viewer init deferred:', err.message);
+            _viewerInitPromise = null;
         });
+        return _viewerInitPromise;
     }
 
     function loadStudyInViewer(studyId, phase, maxSlice) {
-        initViewer();
-        if (!_viewer2d) return;
+        var ready = initViewer();
+        if (!ready || !_viewer2d) return;
 
-        _viewer2d.totalSlices = maxSlice;
-        _viewer2d.loadSlice(studyId, phase, Math.floor(maxSlice / 2)).then(function() {
+        ready.then(function() {
+            _viewer2d.totalSlices = maxSlice;
+            return _viewer2d.loadSlice(studyId, phase, Math.floor(maxSlice / 2));
+        }).then(function() {
             console.log('[App] Loaded initial slice for study', studyId);
             updateStatusMessage('Study loaded — viewing ' + phase + ' phase');
+            // Sync Alpine slice position after initial load
+            syncAlpineSlice(_viewer2d.sliceIndex, maxSlice);
         }).catch(function(err) {
             console.error('[App] Failed to load slice:', err);
             updateStatusMessage('Failed to load slice image', 'error');
@@ -82,10 +89,25 @@
         }
     }
 
+    function syncAlpineSlice(sliceIndex, maxSlice) {
+        var el = document.querySelector('.viewer-2d');
+        if (el && typeof Alpine !== 'undefined') {
+            var data = Alpine.$data(el);
+            if (data) {
+                data.currentSlice = parseInt(sliceIndex);
+                if (maxSlice !== undefined) data.maxSlice = maxSlice;
+            }
+        }
+    }
+
     // Listen for studyLoaded event from HX-Trigger header
     document.body.addEventListener('studyLoaded', function(event) {
         var data = event.detail;
         if (data && data.studyId) {
+            // Hide welcome splash when study loads
+            var splash = document.getElementById('viewer-splash');
+            if (splash) splash.style.display = 'none';
+
             loadStudyInViewer(data.studyId, data.phase, data.maxSlice);
             if (typeof Alpine !== 'undefined' && Alpine.store('app')) {
                 Alpine.store('app').phases = data.phases || [];
@@ -94,19 +116,124 @@
     });
 
     // ================================================================
-    // Viewer helper functions (called from viewer_2d.html inline code)
+    // ROI Editor Management
     // ================================================================
-    function updateSlice(sliceIndex) {
-        if (!_viewer2d || !_viewer2d.studyId) return;
-        _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, parseInt(sliceIndex));
+    var _roiEditor = null;
+
+    function initROIEditor() {
+        if (_roiEditor) return;
+        if (typeof ROIEditor === 'undefined') {
+            console.warn('[App] ROIEditor class not available');
+            return;
+        }
+        _roiEditor = new ROIEditor();
+        window._roiEditor = _roiEditor;
+        var overlayCanvas = document.getElementById('roi-overlay-canvas');
+        if (overlayCanvas) {
+            _roiEditor.init('roi-overlay-canvas');
+            // Start with pointer events disabled (enabled only in Stage 4)
+            overlayCanvas.style.pointerEvents = 'none';
+        }
     }
 
-    function updateWindowLevel() {
-        if (!_viewer2d) return;
-        var el = document.querySelector('.viewer-2d');
-        if (el && el.__x) {
-            _viewer2d.setWindowLevel(el.__x.$data.windowCenter, el.__x.$data.windowWidth);
+    function activateROI() {
+        initROIEditor();
+        var canvas = document.getElementById('roi-overlay-canvas');
+        if (canvas) canvas.style.pointerEvents = 'auto';
+    }
+
+    function deactivateROI() {
+        var canvas = document.getElementById('roi-overlay-canvas');
+        if (canvas) canvas.style.pointerEvents = 'none';
+    }
+
+    // Listen for ROI tool changes from controls_edit.html
+    window.addEventListener('roiToolChange', function(event) {
+        initROIEditor();
+        if (_roiEditor && event.detail && event.detail.tool) {
+            _roiEditor.setTool(event.detail.tool);
         }
+        activateROI();
+    });
+
+    // Listen for ROI complete events — store bounds for HTMX requests
+    document.addEventListener('prism:roi-complete', function(event) {
+        if (event.detail && event.detail.bounds) {
+            window._lastROIBounds = event.detail.bounds;
+        } else if (event.detail && event.detail.mask) {
+            window._lastROIBounds = event.detail.mask;
+        }
+    });
+
+    // Listen for stage changes — activate/deactivate ROI overlay
+    document.body.addEventListener('stageChange', function(event) {
+        if (event.detail && event.detail.stage === 'edit') {
+            activateROI();
+        } else {
+            deactivateROI();
+        }
+    });
+
+    // Sync slice index to ROI editor
+    document.addEventListener('prism:slicechange', function(event) {
+        if (_roiEditor && event.detail && event.detail.index !== undefined) {
+            _roiEditor.setSlice(event.detail.index);
+        }
+    });
+
+    // ================================================================
+    // Save Functions
+    // ================================================================
+    function saveSlice() {
+        if (!_viewer2d || !_viewer2d.element) return;
+        try {
+            var enabledEl = cornerstone.getEnabledElement(_viewer2d.element);
+            if (!enabledEl || !enabledEl.canvas) return;
+            var link = document.createElement('a');
+            var phase = _viewer2d.phase || 'unknown';
+            var idx = _viewer2d.sliceIndex || 0;
+            link.download = 'slice_' + phase + '_' + idx + '.png';
+            link.href = enabledEl.canvas.toDataURL('image/png');
+            link.click();
+        } catch (err) {
+            console.error('[App] Failed to save slice:', err);
+        }
+    }
+    window.saveSlice = saveSlice;
+
+    function captureSnapshot() {
+        var canvas3d = document.querySelector('#viewer3d-canvas canvas');
+        if (!canvas3d) {
+            console.warn('[App] No 3D canvas found for snapshot');
+            return;
+        }
+        var link = document.createElement('a');
+        link.download = 'snapshot_3d.png';
+        link.href = canvas3d.toDataURL('image/png');
+        link.click();
+    }
+    window.captureSnapshot = captureSnapshot;
+
+    // ================================================================
+    // Viewer helper functions (called from viewer_2d.html inline code)
+    // ================================================================
+    var _updatingSlice = false;
+
+    function updateSlice(sliceIndex) {
+        if (!_viewer2d || !_viewer2d.studyId) return;
+        var idx = parseInt(sliceIndex);
+        // Guard against feedback loop: $watch triggers this, which triggers
+        // dispatchSliceChangeEvent, which syncs Alpine, which triggers $watch again
+        if (_viewer2d.sliceIndex === idx) return;
+        _updatingSlice = true;
+        _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, idx).finally(function() {
+            _updatingSlice = false;
+        });
+    }
+
+    function updateWindowLevel(center, width) {
+        if (!_viewer2d) return;
+        _viewer2d.setWindowLevel(parseInt(center), parseInt(width));
     }
 
     function setPreset(center, width) {
@@ -114,18 +241,24 @@
         _viewer2d.setWindowLevel(center, width);
     }
 
-    function toggleOverlay() {
+    function toggleOverlay(enabled) {
         if (!_viewer2d) return;
-        var el = document.querySelector('.viewer-2d');
-        if (el && el.__x) {
-            _viewer2d.setOverlayMode(el.__x.$data.overlayEnabled ? 'subtraction' : 'none');
-        }
+        _viewer2d.setOverlayMode(enabled ? 'subtraction' : 'none');
     }
 
     function updateCursorHU(event) {
-        // HU display at cursor — requires viewer to decode pixel data
-        // Will be connected when Cornerstone pixel data is available
+        if (!_viewer2d) return null;
+        return _viewer2d.getHUAtPoint(event.clientX, event.clientY);
     }
+
+    // Sync Viewer2D scroll/keyboard → Alpine state (slider, overlay numbers)
+    document.addEventListener('prism:slicechange', function(event) {
+        if (_updatingSlice) return;
+        var detail = event.detail;
+        if (detail && detail.index !== undefined) {
+            syncAlpineSlice(detail.index);
+        }
+    });
 
     // ================================================================
     // HTMX Event Handlers
@@ -208,18 +341,23 @@
     document.addEventListener('keydown', function(event) {
         if (event.key === 'Escape') {
             if (typeof Alpine !== 'undefined') {
-                var body = document.body.__x;
-                if (body) body.$data.showSettings = false;
+                var el = document.querySelector('[x-data]');
+                if (el) {
+                    var data = Alpine.$data(el);
+                    if (data && data.showSettings !== undefined) data.showSettings = false;
+                }
             }
         }
-        // Arrow keys for slice navigation
+        // Arrow keys for slice navigation — Viewer2D.handleWheel dispatches
+        // prism:slicechange which syncs Alpine, but arrow keys bypass that path,
+        // so we use nextSlice/previousSlice which call loadSlice→dispatchSliceChangeEvent
         if (_viewer2d && _viewer2d.studyId) {
             if (event.key === 'ArrowUp') {
                 event.preventDefault();
-                _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, _viewer2d.sliceIndex + 1);
+                _viewer2d.nextSlice();
             } else if (event.key === 'ArrowDown') {
                 event.preventDefault();
-                _viewer2d.loadSlice(_viewer2d.studyId, _viewer2d.phase, _viewer2d.sliceIndex - 1);
+                _viewer2d.previousSlice();
             }
         }
     });

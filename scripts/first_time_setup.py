@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-RITE-NOW Interactive First-Time Setup
+PRISM Interactive First-Time Setup
 
-Interactive wizard for configuring RITE-NOW on first installation.
+Interactive wizard for configuring PRISM on first installation.
 Checks system requirements, prompts for configuration, downloads models,
 and verifies the installation.
 
@@ -20,7 +20,7 @@ from typing import List, Optional, Dict
 
 
 class SetupWizard:
-    """Interactive setup wizard for RITE-NOW."""
+    """Interactive setup wizard for PRISM."""
 
     def __init__(self):
         self.config: Dict[str, str] = {}
@@ -175,11 +175,11 @@ class SetupWizard:
                         break
             else:
                 print("⚠ nvidia-smi command failed")
-                self.config['RITE_NOW_FORCE_CPU'] = 'true'
+                self.config['PRISM_FORCE_CPU'] = 'true'
         except FileNotFoundError:
             print("⚠ NVIDIA GPU not detected (nvidia-smi not found)")
-            print("  RITE-NOW will run in CPU-only mode (much slower)")
-            self.config['RITE_NOW_FORCE_CPU'] = 'true'
+            print("  PRISM will run in CPU-only mode (much slower)")
+            self.config['PRISM_FORCE_CPU'] = 'true'
 
         return True
 
@@ -187,10 +187,10 @@ class SetupWizard:
         """Configure data directory path."""
         self.print_step(2, 7, "Data Directory Configuration")
 
-        print("RITE-NOW stores processed studies, models, and cache data.")
+        print("PRISM stores processed studies, models, and cache data.")
         print("Choose a location with sufficient free space (recommended: 100+ GB).")
 
-        default_path = str(Path.home() / "rite_now_data")
+        default_path = str(Path.home() / "prism_data")
 
         data_dir = self.prompt_path(
             "Enter data directory path:",
@@ -200,8 +200,8 @@ class SetupWizard:
         )
 
         if data_dir:
-            self.config['RITE_NOW_DATA_DIR'] = data_dir
-            self.config['RITE_NOW_MONITOR_METRICS_DIR'] = str(Path(data_dir) / "metrics")
+            self.config['PRISM_DATA_DIR'] = data_dir
+            self.config['PRISM_MONITOR_METRICS_DIR'] = str(Path(data_dir) / "metrics")
             print(f"✓ Data directory: {data_dir}")
 
             # Model directory — allow separate path (e.g. for symlinked models)
@@ -212,8 +212,8 @@ class SetupWizard:
                 must_exist=False,
                 create_if_missing=True
             )
-            self.config['RITE_NOW_MODEL_DIR'] = model_dir or default_model_dir
-            print(f"✓ Model directory: {self.config['RITE_NOW_MODEL_DIR']}")
+            self.config['PRISM_MODEL_DIR'] = model_dir or default_model_dir
+            print(f"✓ Model directory: {self.config['PRISM_MODEL_DIR']}")
         else:
             return False
 
@@ -246,7 +246,7 @@ class SetupWizard:
                 break
 
         if dicom_paths:
-            self.config['RITE_NOW_DICOM_ROOT_PATHS'] = ','.join(dicom_paths)
+            self.config['PRISM_DICOM_ROOT_PATHS'] = ','.join(dicom_paths)
             print(f"✓ Configured {len(dicom_paths)} DICOM root path(s)")
         else:
             print("⚠ No DICOM paths configured")
@@ -257,7 +257,7 @@ class SetupWizard:
         """Configure GPU device selection."""
         self.print_step(4, 7, "GPU Configuration")
 
-        if self.config.get('RITE_NOW_FORCE_CPU') == 'true':
+        if self.config.get('PRISM_FORCE_CPU') == 'true':
             print("No GPU detected, skipping GPU configuration")
             return True
 
@@ -282,17 +282,17 @@ class SetupWizard:
                         device_choices,
                         default="0"
                     )
-                    self.config['RITE_NOW_GPU_DEVICE'] = selected
+                    self.config['PRISM_GPU_DEVICE'] = selected
                 else:
-                    self.config['RITE_NOW_GPU_DEVICE'] = "0"
+                    self.config['PRISM_GPU_DEVICE'] = "0"
 
-                print(f"✓ Using GPU {self.config['RITE_NOW_GPU_DEVICE']}")
+                print(f"✓ Using GPU {self.config['PRISM_GPU_DEVICE']}")
             else:
                 print("⚠ PyTorch installed but CUDA not available")
-                self.config['RITE_NOW_FORCE_CPU'] = 'true'
+                self.config['PRISM_FORCE_CPU'] = 'true'
         except ImportError:
             print("⚠ PyTorch not installed yet (will be installed in next step)")
-            self.config['RITE_NOW_GPU_DEVICE'] = "0"
+            self.config['PRISM_GPU_DEVICE'] = "0"
 
         return True
 
@@ -300,22 +300,22 @@ class SetupWizard:
         """Configure network settings."""
         self.print_step(5, 7, "Network Configuration")
 
-        print("RITE-NOW runs as a web server. Configure host and port.")
+        print("PRISM runs as a web server. Configure host and port.")
 
         # Host
         if self.prompt_yes_no("Allow access from other machines on the network?", default=False):
-            self.config['RITE_NOW_HOST'] = '0.0.0.0'
+            self.config['PRISM_HOST'] = '0.0.0.0'
             print("✓ Server will bind to 0.0.0.0 (accessible from network)")
         else:
-            self.config['RITE_NOW_HOST'] = '127.0.0.1'
+            self.config['PRISM_HOST'] = '127.0.0.1'
             print("✓ Server will bind to 127.0.0.1 (localhost only)")
 
         # Port
-        default_port = "8080"
+        default_port = "8090"
         port = input(f"Port [{default_port}]: ").strip()
-        self.config['RITE_NOW_PORT'] = port if port else default_port
+        self.config['PRISM_PORT'] = port if port else default_port
 
-        print(f"✓ Server will listen on {self.config['RITE_NOW_HOST']}:{self.config['RITE_NOW_PORT']}")
+        print(f"✓ Server will listen on {self.config['PRISM_HOST']}:{self.config['PRISM_PORT']}")
 
         return True
 
@@ -359,7 +359,7 @@ class SetupWizard:
         print(f"✓ Configuration saved to {env_path}")
 
         # Create data directory structure
-        data_dir = Path(self.config.get('RITE_NOW_DATA_DIR', './data'))
+        data_dir = Path(self.config.get('PRISM_DATA_DIR', './data'))
         for subdir in ['studies', 'models', 'cache', 'metrics', 'logs']:
             (data_dir / subdir).mkdir(parents=True, exist_ok=True)
 
@@ -371,7 +371,7 @@ class SetupWizard:
         """Download pretrained models."""
         self.print_step(7, 7, "Model Download")
 
-        print("RITE-NOW requires pretrained model weights (~850 MB total):")
+        print("PRISM requires pretrained model weights (~850 MB total):")
         print("  - RIFE interpolation model (~67 MB)")
         print("  - TotalSegmentator segmentation (~300 MB)")
         print("  - KiTS21 nnU-Net (optional, ~485 MB)")
@@ -424,22 +424,22 @@ class SetupWizard:
         self.print_header("Setup Complete!" if success else "Setup Finished with Issues")
 
         if success:
-            print("\n✓ RITE-NOW is ready to use!")
+            print("\n✓ PRISM is ready to use!")
             print("\nConfiguration:")
-            print(f"  Data directory: {self.config.get('RITE_NOW_DATA_DIR', 'default')}")
-            print(f"  Server address: http://{self.config.get('RITE_NOW_HOST', '127.0.0.1')}:{self.config.get('RITE_NOW_PORT', '8080')}")
+            print(f"  Data directory: {self.config.get('PRISM_DATA_DIR', 'default')}")
+            print(f"  Server address: http://{self.config.get('PRISM_HOST', '127.0.0.1')}:{self.config.get('PRISM_PORT', '8090')}")
 
-            if self.config.get('RITE_NOW_DICOM_ROOT_PATHS'):
-                print(f"  DICOM paths: {len(self.config['RITE_NOW_DICOM_ROOT_PATHS'].split(','))} configured")
+            if self.config.get('PRISM_DICOM_ROOT_PATHS'):
+                print(f"  DICOM paths: {len(self.config['PRISM_DICOM_ROOT_PATHS'].split(','))} configured")
 
             print("\nNext steps:")
             print("  1. Activate virtual environment:")
             print("     source .venv/bin/activate")
-            print("\n  2. Start RITE-NOW:")
+            print("\n  2. Start PRISM:")
             print("     bash scripts/start.sh")
-            print("     or: python -m rite_now.main")
+            print("     or: python -m prism.main")
             print(f"\n  3. Open browser to:")
-            print(f"     http://{self.config.get('RITE_NOW_HOST', '127.0.0.1')}:{self.config.get('RITE_NOW_PORT', '8080')}")
+            print(f"     http://{self.config.get('PRISM_HOST', '127.0.0.1')}:{self.config.get('PRISM_PORT', '8090')}")
         else:
             print("\n⚠ Setup completed with issues")
             print("Review the messages above and address any problems.")
@@ -450,9 +450,9 @@ class SetupWizard:
 
     def run(self):
         """Run the interactive setup wizard."""
-        self.print_header("RITE-NOW Interactive Setup Wizard")
+        self.print_header("PRISM Interactive Setup Wizard")
 
-        print("\nThis wizard will guide you through configuring RITE-NOW.")
+        print("\nThis wizard will guide you through configuring PRISM.")
         print("You can press Ctrl+C at any time to exit.")
 
         if not self.prompt_yes_no("\nReady to begin?", default=True):

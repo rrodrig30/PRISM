@@ -15,6 +15,8 @@ venv/
 
 # IDE
 .idea/
+.vscode/
+*.code-workspace
 
 # Data / exports / logs
 data/
@@ -31,3 +33,44 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Design documents (internal only)
+PRISM_Software_Design_Document.md
+PRISM_Program_Design_Document.md
+
+# Internal documentation and summaries
+DELIVERABLES.md
+DEPLOYMENT_GUIDE.md
+FRONTEND_IMPLEMENTATION_SUMMARY.md
+IMAGING_IMPLEMENTATION_SUMMARY.md
+SCRIPTS_AND_DOCKER_COMPLETE.md
+TEST_SUITE_SUMMARY.md
+WEB_PACKAGE_COMPLETE.md
+DB_UTILS_README.md
+USAGE_EXAMPLES.md
+
+# Paper and research outputs
+PRISM_JMLR_Paper.docx
+methods.txt
+patients.txt
+
+# Benchmark and data generation scripts (contain local paths)
+benchmark_pipeline.py
+generate_patient_images.py
+generate_paper.py
+run_pipeline.py
+verify_db_utils.py
+
+# Patient data and output
+patient_images/
+*.nii
+*.nii.gz
+*.dcm
+
+# Claude Code artifacts
+.claude/
+
+# Stray files
+start.sh
+stop.sh
+dicom-badge*

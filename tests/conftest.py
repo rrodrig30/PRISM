@@ -1,5 +1,5 @@
 """
-Pytest configuration and fixtures for RITE-NOW test suite.
+Pytest configuration and fixtures for PRISM test suite.
 
 Provides fixtures for:
 - Sample medical imaging data (volumes, spacing, masks)

@@ -1,5 +1,5 @@
 /**
- * progress.js - WebSocket Progress Manager for RITE-NOW
+ * progress.js - WebSocket Progress Manager for PRISM
  *
  * Manages real-time progress updates from backend processing tasks via WebSocket.
  * Integrates with HTMX for dynamic partial updates when pipeline stages complete.
@@ -222,7 +222,7 @@ class ProgressManager {
    * @private
    */
   dispatchProgressEvent(jobId, stage, percent, message) {
-    const event = new CustomEvent('rite-now:progress', {
+    const event = new CustomEvent('prism:progress', {
       detail: { jobId, stage, percent, message },
       bubbles: true
     });
@@ -231,7 +231,7 @@ class ProgressManager {
 
     // Dispatch stage-specific event for HTMX triggers
     if (stage) {
-      const stageEvent = new CustomEvent(`rite-now:stage:${stage}`, {
+      const stageEvent = new CustomEvent(`prism:stage:${stage}`, {
         detail: { jobId, percent, message },
         bubbles: true
       });
@@ -258,7 +258,7 @@ class ProgressManager {
     this.stopPing(jobId);
 
     // Dispatch completion event
-    const event = new CustomEvent('rite-now:complete', {
+    const event = new CustomEvent('prism:complete', {
       detail: { jobId, ...finalState },
       bubbles: true
     });
@@ -326,7 +326,7 @@ class ProgressManager {
     }
 
     // Dispatch error event
-    const errorEvent = new CustomEvent('rite-now:error', {
+    const errorEvent = new CustomEvent('prism:error', {
       detail: { jobId, error: 'WebSocket connection error' },
       bubbles: true
     });

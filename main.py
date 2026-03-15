@@ -1,5 +1,5 @@
 """
-RITE-NOW application entry point.
+PRISM application entry point.
 
 Launches the FastAPI application using Uvicorn with configuration
 from environment variables and provides graceful shutdown handling.
@@ -16,10 +16,10 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 import uvicorn
 
-from rite_now import __version__
-from rite_now.core.app import create_app
-from rite_now.core.config import config
-from rite_now.core.logging import get_logger
+from prism import __version__
+from prism.core.app import create_app
+from prism.core.config import config
+from prism.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -62,14 +62,14 @@ class GracefulShutdown:
 
 def main():
     """
-    Main entry point for RITE-NOW application.
+    Main entry point for PRISM application.
 
     Creates FastAPI app and runs it with Uvicorn server using
     configuration from environment variables.
     """
     logger.info("=" * 70)
-    logger.info(f"RITE-NOW v{__version__}")
-    logger.info("Renal Intravascular Tumor Extension — Networked Optimized Workflow")
+    logger.info(f"PRISM v{__version__}")
+    logger.info("Phase Resolved Isotropic Subtraction Mapping")
     logger.info("=" * 70)
 
     # Log configuration

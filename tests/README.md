@@ -1,4 +1,4 @@
-# RITE-NOW Test Suite
+# PRISM Test Suite
 
 ## Quick Start
 
@@ -16,7 +16,7 @@ pytest test_phase_classifier.py -v
 pytest -m "not gpu"
 
 # Run with coverage
-pytest --cov=rite_now --cov-report=html
+pytest --cov=prism --cov-report=html
 ```
 
 ## Test Files

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-RITE-NOW Installation Verification Script
+PRISM Installation Verification Script
 
 Performs comprehensive post-installation checks to verify that all dependencies,
 models, GPU access, and configuration are properly set up.
@@ -206,7 +206,7 @@ class VerificationSuite:
         except ImportError:
             pass
 
-        model_dir_str = os.environ.get('RITE_NOW_MODEL_DIR')
+        model_dir_str = os.environ.get('PRISM_MODEL_DIR')
         if model_dir_str:
             model_dir = Path(model_dir_str)
         else:
@@ -279,9 +279,9 @@ class VerificationSuite:
                 config = dotenv_values(env_path)
 
                 required_vars = [
-                    'RITE_NOW_DATA_DIR',
-                    'RITE_NOW_MODEL_DIR',
-                    'RITE_NOW_PORT'
+                    'PRISM_DATA_DIR',
+                    'PRISM_MODEL_DIR',
+                    'PRISM_PORT'
                 ]
 
                 for var in required_vars:
@@ -321,12 +321,12 @@ class VerificationSuite:
         except ImportError:
             pass
 
-        data_dir_str = os.environ.get('RITE_NOW_DATA_DIR')
+        data_dir_str = os.environ.get('PRISM_DATA_DIR')
         if not data_dir_str:
             self.add_result(CheckResult(
                 "Data directory",
                 False,
-                "RITE_NOW_DATA_DIR not set in environment"
+                "PRISM_DATA_DIR not set in environment"
             ))
             return
 
@@ -395,8 +395,8 @@ class VerificationSuite:
         except ImportError:
             pass
 
-        port = int(os.environ.get('RITE_NOW_PORT', 8080))
-        host = os.environ.get('RITE_NOW_HOST', '127.0.0.1')
+        port = int(os.environ.get('PRISM_PORT', 8090))
+        host = os.environ.get('PRISM_HOST', '127.0.0.1')
 
         try:
             # Try to bind to the port
@@ -409,18 +409,18 @@ class VerificationSuite:
                     f"Available on {host}"
                 ))
         except OSError as e:
-            # Port in use is only a warning — RITE-NOW may already be running
+            # Port in use is only a warning — PRISM may already be running
             self.add_result(CheckResult(
                 f"Port {port}",
                 True,
-                f"In use (RITE-NOW may already be running)",
+                f"In use (PRISM may already be running)",
                 warning=True
             ))
 
     def run_all_checks(self):
         """Run all verification checks."""
         print("="*70)
-        print("RITE-NOW Installation Verification")
+        print("PRISM Installation Verification")
         print("="*70)
 
         self.check_python_version()
@@ -448,14 +448,14 @@ class VerificationSuite:
         print(f"  ✗ Failed:   {failed}")
 
         if failed == 0 and warnings == 0:
-            print("\n✓ All checks passed! RITE-NOW is ready to use.")
+            print("\n✓ All checks passed! PRISM is ready to use.")
             print("\nNext steps:")
-            print("  1. Start the application: python -m rite_now.main")
-            print("  2. Open browser to: http://127.0.0.1:8080")
+            print("  1. Start the application: python -m prism.main")
+            print("  2. Open browser to: http://127.0.0.1:8090")
             return 0
         elif failed == 0:
             print("\n⚠ All critical checks passed, but there are warnings.")
-            print("RITE-NOW should work, but some features may be limited.")
+            print("PRISM should work, but some features may be limited.")
             return 0
         else:
             print("\n✗ Some checks failed. Please address the issues above.")
@@ -469,7 +469,7 @@ class VerificationSuite:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Verify RITE-NOW installation",
+        description="Verify PRISM installation",
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
 

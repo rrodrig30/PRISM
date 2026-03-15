@@ -1,13 +1,13 @@
-# RITE-NOW Docker Image
+# PRISM Docker Image
 #
 # Multi-stage build for production-ready container with GPU support.
 # Based on NVIDIA CUDA runtime for GPU-accelerated medical imaging processing.
 #
 # Build:
-#   docker build -t rite-now:latest -f docker/Dockerfile .
+#   docker build -t prism:latest -f docker/Dockerfile .
 #
 # Run:
-#   docker run --gpus all -p 8080:8080 -v ./data:/data rite-now:latest
+#   docker run --gpus all -p 8080:8080 -v ./data:/data prism:latest
 #
 
 # ============================================================================
@@ -72,19 +72,19 @@ COPY --from=dependencies /usr/local/lib/python3.11/dist-packages /usr/local/lib/
 COPY --from=dependencies /usr/local/bin /usr/local/bin
 
 # Create application user (non-root for security)
-RUN useradd -m -u 1000 -s /bin/bash rite_now && \
+RUN useradd -m -u 1000 -s /bin/bash prism && \
     mkdir -p /app /data /models && \
-    chown -R rite_now:rite_now /app /data /models
+    chown -R prism:prism /app /data /models
 
 # Set working directory
 WORKDIR /app
 
 # Copy application code
-COPY --chown=rite_now:rite_now . .
+COPY --chown=prism:prism . .
 
 # Create data directory structure
 RUN mkdir -p /data/studies /data/models /data/cache /data/metrics /data/logs && \
-    chown -R rite_now:rite_now /data
+    chown -R prism:prism /data
 
 # ============================================================================
 # Stage 4: Model download
@@ -92,10 +92,10 @@ RUN mkdir -p /data/studies /data/models /data/cache /data/metrics /data/logs && 
 FROM application AS models
 
 # Switch to application user
-USER rite_now
+USER prism
 
 # Set model directory
-ENV RITE_NOW_MODEL_DIR=/data/models
+ENV PRISM_MODEL_DIR=/data/models
 
 # Download pretrained models during build
 # This bakes models into the image, making deployment faster
@@ -108,19 +108,19 @@ RUN python3 scripts/download_models.py --all || \
 FROM application AS final
 
 # Copy models from previous stage
-COPY --from=models --chown=rite_now:rite_now /data/models /data/models
+COPY --from=models --chown=prism:prism /data/models /data/models
 
 # Switch to application user
-USER rite_now
+USER prism
 
 # Set default environment variables
-ENV RITE_NOW_HOST=0.0.0.0 \
-    RITE_NOW_PORT=8080 \
-    RITE_NOW_DATA_DIR=/data \
-    RITE_NOW_MODEL_DIR=/data/models \
-    RITE_NOW_LOG_LEVEL=INFO \
-    RITE_NOW_GPU_DEVICE=0 \
-    RITE_NOW_DEFAULT_SPACING=1.0
+ENV PRISM_HOST=0.0.0.0 \
+    PRISM_PORT=8080 \
+    PRISM_DATA_DIR=/data \
+    PRISM_MODEL_DIR=/data/models \
+    PRISM_LOG_LEVEL=INFO \
+    PRISM_GPU_DEVICE=0 \
+    PRISM_DEFAULT_SPACING=1.0
 
 # Expose port
 EXPOSE 8080
@@ -134,13 +134,13 @@ VOLUME ["/data", "/dicom"]
 
 # Set entrypoint and default command
 ENTRYPOINT ["python3", "-m"]
-CMD ["uvicorn", "rite_now.core.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "prism.core.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]
 
 # ============================================================================
 # Build metadata
 # ============================================================================
-LABEL maintainer="RITE-NOW Development Team" \
+LABEL maintainer="PRISM Development Team" \
       version="2.0" \
-      description="RITE-NOW: Renal Intravascular Tumor Extension - Networked Optimized Workflow" \
+      description="PRISM: Phase Resolved Isotropic Subtraction Mapping" \
       gpu.required="true" \
       cuda.version="11.8"

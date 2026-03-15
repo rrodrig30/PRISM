@@ -1,1 +1,1 @@
-# RITE-NOW Test Suite
+# PRISM Test Suite

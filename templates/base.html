@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="description" content="RITE-NOW: Renal Intravascular Tumor Extension - Networked Optimized Workflow">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
-    <title>{% block title %}RITE-NOW - Medical Imaging Pipeline{% endblock %}</title>
+    <meta name="description" content="PRISM: Phase Resolved Isotropic Subtraction Mapping">
+    <link rel="icon" type="image/png" href="/static/img/favicon.png">
+    <link rel="shortcut icon" type="image/x-icon" href="/static/img/favicon.ico">
+    <title>{% block title %}PRISM - Medical Imaging Pipeline{% endblock %}</title>
 
     <!-- Stylesheets -->
-    <link rel="stylesheet" href="/static/css/rite_now.css">
+    <link rel="stylesheet" href="/static/css/prism.css">
 
     <!-- Core Libraries (local — loaded synchronously before HTMX processes DOM) -->
     <script src="/static/js/vendor/htmx.min.js"></script>
@@ -41,11 +42,13 @@
     <header class="app-header" role="banner">
         <div class="header-content">
             <div class="header-left">
-                <h1 class="app-title">
-                    <span class="app-icon" aria-hidden="true">🔬</span>
-                    RITE-NOW
-                </h1>
-                <span class="app-subtitle">Renal Intravascular Tumor Extension</span>
+                <a href="/" class="app-logo-link" aria-label="PRISM Home">
+                    <img src="/static/img/logo-header.png" alt="PRISM" class="app-logo" width="64" height="48">
+                </a>
+                <div class="app-title-group">
+                    <h1 class="app-title">PRISM</h1>
+                    <span class="app-subtitle">Phase Resolved Isotropic Subtraction Mapping</span>
+                </div>
             </div>
 
             <div class="header-center">
@@ -128,6 +131,16 @@
 
                 <!-- Viewer Content -->
                 <div id="viewer-content" class="viewer-content" role="tabpanel">
+                    {% if not study %}
+                    <!-- Welcome Splash — shown until a study is loaded -->
+                    <div id="viewer-splash" class="viewer-splash">
+                        <img src="/static/img/logo-splash.png"
+                             alt="PRISM — Phase Resolved Isotropic Subtraction Mapping"
+                             class="splash-logo"
+                             width="400" height="298">
+                        <p class="splash-hint">Select a DICOM study folder to begin</p>
+                    </div>
+                    {% endif %}
                     <div x-show="viewerMode === '2d'" x-cloak>
                         {% include 'partials/viewer_2d.html' %}
                     </div>

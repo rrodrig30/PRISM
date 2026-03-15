@@ -1,5 +1,5 @@
 /**
- * app.js - Main Application Controller for RITE-NOW
+ * app.js - Main Application Controller for PRISM
  *
  * Central application logic using Alpine.js for reactive state management
  * and HTMX integration. Coordinates all viewers, progress tracking, and
@@ -9,11 +9,11 @@
  */
 
 /**
- * Initialize the RITE-NOW application.
+ * Initialize the PRISM application.
  * Sets up Alpine.js stores, viewer instances, and global event handlers.
  */
 document.addEventListener('DOMContentLoaded', () => {
-  console.log('[App] Initializing RITE-NOW application');
+  console.log('[App] Initializing PRISM application');
 
   // Initialize Alpine.js global store
   if (typeof Alpine !== 'undefined') {
@@ -633,7 +633,7 @@ function initializeAlpineStore() {
      * @param {Object} detail - Event detail data
      */
     dispatchEvent(eventName, detail = {}) {
-      const event = new CustomEvent(`rite-now:${eventName}`, {
+      const event = new CustomEvent(`prism:${eventName}`, {
         detail,
         bubbles: true
       });

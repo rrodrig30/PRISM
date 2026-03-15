@@ -1,5 +1,5 @@
 """
-Tests for RITE-NOW phase classification module.
+Tests for PRISM phase classification module.
 
 The PhaseClassifier uses a multi-signal approach to identify CT contrast phases:
   1. Contrast agent DICOM tag
@@ -20,7 +20,7 @@ from tests.conftest import Phase, DICOMSeriesInfo
 class PhaseClassifier:
     """
     Mock PhaseClassifier implementation for testing.
-    This would normally be imported from rite_now.imaging.phase_classifier.
+    This would normally be imported from prism.imaging.phase_classifier.
     """
 
     SIGNAL_WEIGHTS = {

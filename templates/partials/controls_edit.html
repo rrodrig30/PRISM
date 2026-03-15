@@ -210,7 +210,7 @@
             <button class="button button-primary button-block"
                     x-bind:disabled="analyzing"
                     hx-post="/api/study/analyze-roi"
-                    :hx-vals="JSON.stringify({phase: analysisPhase})"
+                    :hx-vals="JSON.stringify({phase: analysisPhase, roi_bounds: window._lastROIBounds || {}, slice_index: (window._viewer2d ? window._viewer2d.sliceIndex : 0)})"
                     hx-target="#controls-panel"
                     hx-swap="innerHTML"
                     aria-label="Analyze drawn ROI">
@@ -225,7 +225,7 @@
             <button class="button button-primary button-block"
                     x-bind:disabled="growing"
                     hx-post="/api/study/grow-region"
-                    :hx-vals="JSON.stringify({threshold: similarityThreshold})"
+                    :hx-vals="JSON.stringify({similarity_threshold: similarityThreshold, phase: analysisPhase, roi_bounds: window._lastROIBounds || {}, slice_index: (window._viewer2d ? window._viewer2d.sliceIndex : 0)})"
                     hx-target="#controls-panel"
                     hx-swap="innerHTML"
                     aria-label="Grow region from ROI">
@@ -288,7 +288,9 @@
 
 <script>
     function activateTool(tool) {
-        // Implemented in roi_editor.js
+        // Initialize ROI editor if not yet done, activate the overlay
+        if (typeof initROIEditor === 'function') initROIEditor();
+        if (typeof activateROI === 'function') activateROI();
         window.dispatchEvent(new CustomEvent('roiToolChange', { detail: { tool } }));
     }
 

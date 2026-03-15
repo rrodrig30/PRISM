@@ -2,9 +2,9 @@
 set -e
 
 #
-# RITE-NOW Environment Setup Script
+# PRISM Environment Setup Script
 #
-# First-time setup for RITE-NOW medical imaging application.
+# First-time setup for PRISM medical imaging application.
 # Checks system requirements, creates virtual environment, installs dependencies,
 # downloads models, and verifies installation.
 #
@@ -107,7 +107,7 @@ check_gpu() {
         fi
     else
         print_warning "NVIDIA GPU not detected (nvidia-smi not found)"
-        print_info "RITE-NOW will run in CPU-only mode (much slower)"
+        print_info "PRISM will run in CPU-only mode (much slower)"
         read -p "Continue without GPU support? [y/N] " -n 1 -r
         echo
         if [[ ! $REPLY =~ ^[Yy]$ ]]; then
@@ -213,7 +213,7 @@ setup_data_directories() {
 
     # Get data directory from .env or use default
     if [ -f ".env" ]; then
-        DATA_DIR=$(grep "^RITE_NOW_DATA_DIR=" .env | cut -d= -f2)
+        DATA_DIR=$(grep "^PRISM_DATA_DIR=" .env | cut -d= -f2)
     fi
 
     if [ -z "$DATA_DIR" ]; then
@@ -289,7 +289,7 @@ print_completion() {
     print_header "Setup Complete!"
 
     echo ""
-    print_success "RITE-NOW environment is ready"
+    print_success "PRISM environment is ready"
     echo ""
     echo "Next steps:"
     echo ""
@@ -299,12 +299,12 @@ print_completion() {
     echo "  2. Review and customize configuration:"
     echo "     ${BLUE}nano .env${NC}"
     echo ""
-    echo "  3. Start RITE-NOW:"
+    echo "  3. Start PRISM:"
     echo "     ${BLUE}bash scripts/start.sh${NC}"
-    echo "     or: ${BLUE}python -m rite_now.main${NC}"
+    echo "     or: ${BLUE}python -m prism.main${NC}"
     echo ""
     echo "  4. Open browser to:"
-    echo "     ${BLUE}http://127.0.0.1:8080${NC}"
+    echo "     ${BLUE}http://127.0.0.1:8090${NC}"
     echo ""
     echo "For help:"
     echo "  - Documentation: README.md"
@@ -315,8 +315,8 @@ print_completion() {
 
 # Main setup flow
 main() {
-    print_header "RITE-NOW Environment Setup"
-    print_info "This script will set up your RITE-NOW development environment"
+    print_header "PRISM Environment Setup"
+    print_info "This script will set up your PRISM development environment"
     echo ""
 
     # Change to script directory
@@ -339,7 +339,7 @@ main() {
 
     if [ $VERIFY_RESULT -ne 0 ]; then
         print_warning "Setup completed with warnings"
-        print_info "Address verification issues before running RITE-NOW"
+        print_info "Address verification issues before running PRISM"
         exit 1
     fi
 

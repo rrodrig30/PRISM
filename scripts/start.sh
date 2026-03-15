@@ -1,9 +1,9 @@
 #!/bin/bash
 
 #
-# RITE-NOW Application Start Script
+# PRISM Application Start Script
 #
-# Starts the RITE-NOW FastAPI application with proper environment setup,
+# Starts the PRISM FastAPI application with proper environment setup,
 # health checks, and logging.
 #
 # Usage:
@@ -52,7 +52,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "======================================================================"
-echo "RITE-NOW Application Startup"
+echo "PRISM Application Startup"
 echo "======================================================================"
 
 # Check if virtual environment exists (.venv or venv)
@@ -79,23 +79,23 @@ else
 fi
 
 # Get configuration
-HOST="${RITE_NOW_HOST:-127.0.0.1}"
-PORT="${RITE_NOW_PORT:-8080}"
-DATA_DIR="${RITE_NOW_DATA_DIR:-./data}"
-LOG_LEVEL="${RITE_NOW_LOG_LEVEL:-INFO}"
+HOST="${PRISM_HOST:-127.0.0.1}"
+PORT="${PRISM_PORT:-8090}"
+DATA_DIR="${PRISM_DATA_DIR:-./data}"
+LOG_LEVEL="${PRISM_LOG_LEVEL:-INFO}"
 
 # Create data directory if it doesn't exist
 mkdir -p "$DATA_DIR/logs"
 
 # Define PID file and log file
-PID_FILE="$DATA_DIR/rite_now.pid"
-LOG_FILE="$DATA_DIR/logs/rite_now.log"
+PID_FILE="$DATA_DIR/prism.pid"
+LOG_FILE="$DATA_DIR/logs/prism.log"
 
 # Check if already running
 if [ -f "$PID_FILE" ]; then
     OLD_PID=$(cat "$PID_FILE")
     if ps -p "$OLD_PID" > /dev/null 2>&1; then
-        print_warning "RITE-NOW is already running (PID: $OLD_PID)"
+        print_warning "PRISM is already running (PID: $OLD_PID)"
         read -p "Stop existing instance and restart? [Y/n] " -n 1 -r
         echo
         if [[ ! $REPLY =~ ^[Nn]$ ]]; then
@@ -129,7 +129,7 @@ fi
 print_success "Pre-flight checks passed"
 
 # Build uvicorn command
-UVICORN_CMD="python -m uvicorn rite_now.core.app:create_app --factory --host $HOST --port $PORT --log-level $(echo $LOG_LEVEL | tr '[:upper:]' '[:lower:]')"
+UVICORN_CMD="python -m uvicorn prism.core.app:create_app --factory --host $HOST --port $PORT --log-level $(echo $LOG_LEVEL | tr '[:upper:]' '[:lower:]')"
 
 if [ $RELOAD_MODE -eq 1 ]; then
     UVICORN_CMD="$UVICORN_CMD --reload"
@@ -138,7 +138,7 @@ fi
 
 # Start application
 if [ $DAEMON_MODE -eq 1 ]; then
-    print_info "Starting RITE-NOW in background mode..."
+    print_info "Starting PRISM in background mode..."
 
     # Start with nohup and redirect output to log
     nohup $UVICORN_CMD > "$LOG_FILE" 2>&1 &
@@ -151,7 +151,7 @@ if [ $DAEMON_MODE -eq 1 ]; then
     sleep 2
 
     if ps -p "$APP_PID" > /dev/null 2>&1; then
-        print_success "RITE-NOW started successfully"
+        print_success "PRISM started successfully"
         print_info "PID: $APP_PID"
         print_info "Logs: $LOG_FILE"
         print_info "Access URL: http://$HOST:$PORT"
@@ -159,14 +159,14 @@ if [ $DAEMON_MODE -eq 1 ]; then
         print_info "To stop: bash scripts/stop.sh"
         print_info "To view logs: tail -f $LOG_FILE"
     else
-        print_error "RITE-NOW failed to start"
+        print_error "PRISM failed to start"
         print_info "Check logs: $LOG_FILE"
         rm -f "$PID_FILE"
         exit 1
     fi
 
 else
-    print_success "Starting RITE-NOW in foreground mode..."
+    print_success "Starting PRISM in foreground mode..."
     echo ""
     print_info "Access URL: http://$HOST:$PORT"
     print_info "Press Ctrl+C to stop"

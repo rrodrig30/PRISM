@@ -1,9 +1,9 @@
 #!/bin/bash
 
 #
-# RITE-NOW Application Stop Script
+# PRISM Application Stop Script
 #
-# Gracefully stops the RITE-NOW application running in background mode.
+# Gracefully stops the PRISM application running in background mode.
 # Sends SIGTERM for graceful shutdown, waits, then SIGKILL if necessary.
 #
 # Usage:
@@ -28,7 +28,7 @@ print_info() { echo -e "${BLUE}ℹ${NC} $1"; }
 cd "$(dirname "$0")/.."
 
 echo "======================================================================"
-echo "RITE-NOW Application Shutdown"
+echo "PRISM Application Shutdown"
 echo "======================================================================"
 
 # Load environment to get data directory
@@ -36,18 +36,18 @@ if [ -f ".env" ]; then
     export $(grep -v '^#' .env | xargs)
 fi
 
-DATA_DIR="${RITE_NOW_DATA_DIR:-./data}"
-PID_FILE="$DATA_DIR/rite_now.pid"
+DATA_DIR="${PRISM_DATA_DIR:-./data}"
+PID_FILE="$DATA_DIR/prism.pid"
 
 # Check if PID file exists
 if [ ! -f "$PID_FILE" ]; then
     print_warning "PID file not found at $PID_FILE"
-    print_info "RITE-NOW may not be running, or was started in foreground mode"
+    print_info "PRISM may not be running, or was started in foreground mode"
 
     # Try to find process by name
-    PIDS=$(pgrep -f "uvicorn rite_now.main:app" || true)
+    PIDS=$(pgrep -f "uvicorn prism.main:app" || true)
     if [ -n "$PIDS" ]; then
-        print_info "Found RITE-NOW process(es): $PIDS"
+        print_info "Found PRISM process(es): $PIDS"
         read -p "Kill these processes? [Y/n] " -n 1 -r
         echo
         if [[ ! $REPLY =~ ^[Nn]$ ]]; then
@@ -57,7 +57,7 @@ if [ ! -f "$PID_FILE" ]; then
             print_success "Processes terminated"
         fi
     else
-        print_info "No RITE-NOW processes found"
+        print_info "No PRISM processes found"
     fi
 
     exit 0
@@ -74,7 +74,7 @@ if ! ps -p "$PID" > /dev/null 2>&1; then
     exit 0
 fi
 
-print_info "Found RITE-NOW process (PID: $PID)"
+print_info "Found PRISM process (PID: $PID)"
 print_info "Sending SIGTERM for graceful shutdown..."
 
 # Send SIGTERM for graceful shutdown
@@ -97,7 +97,7 @@ echo ""
 
 # Check if process stopped
 if ! ps -p "$PID" > /dev/null 2>&1; then
-    print_success "RITE-NOW stopped gracefully"
+    print_success "PRISM stopped gracefully"
     rm -f "$PID_FILE"
     exit 0
 fi
@@ -111,11 +111,11 @@ sleep 1
 
 # Final check
 if ! ps -p "$PID" > /dev/null 2>&1; then
-    print_success "RITE-NOW stopped forcefully"
+    print_success "PRISM stopped forcefully"
     rm -f "$PID_FILE"
     exit 0
 else
-    print_error "Failed to stop RITE-NOW (PID: $PID)"
+    print_error "Failed to stop PRISM (PID: $PID)"
     print_info "You may need to manually kill the process"
     exit 1
 fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-RITE-NOW Model Download Script
+PRISM Model Download Script
 
 Downloads pretrained model weights for RIFE interpolation, TotalSegmentator,
 and KiTS21 nnU-Net segmentation models. Includes hash verification, progress
@@ -380,7 +380,7 @@ def get_model_dir_from_env() -> Path:
     except ImportError:
         pass
 
-    model_dir_str = os.environ.get('RITE_NOW_MODEL_DIR')
+    model_dir_str = os.environ.get('PRISM_MODEL_DIR')
 
     if model_dir_str:
         model_dir = Path(model_dir_str)
@@ -414,12 +414,12 @@ def print_summary(results: Dict[str, bool]):
         print("\n✓ All models downloaded successfully!")
         print("\nNext steps:")
         print("  1. Run: python scripts/verify_installation.py")
-        print("  2. Start RITE-NOW: python -m rite_now.main")
+        print("  2. Start PRISM: python -m prism.main")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Download pretrained models for RITE-NOW",
+        description="Download pretrained models for PRISM",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -430,10 +430,10 @@ Examples:
     python download_models.py --rife --totalsegmentator
 
   Download to custom directory:
-    RITE_NOW_MODEL_DIR=/custom/path python download_models.py --all
+    PRISM_MODEL_DIR=/custom/path python download_models.py --all
 
 Environment variables:
-  RITE_NOW_MODEL_DIR    Model storage directory (default: ./models)
+  PRISM_MODEL_DIR    Model storage directory (default: ./models)
         """
     )
 
@@ -446,7 +446,7 @@ Environment variables:
     parser.add_argument('--kits21', action='store_true',
                        help='Download KiTS21 nnU-Net model')
     parser.add_argument('--model-dir', type=Path,
-                       help='Model directory (overrides RITE_NOW_MODEL_DIR)')
+                       help='Model directory (overrides PRISM_MODEL_DIR)')
 
     args = parser.parse_args()
 
@@ -459,7 +459,7 @@ Environment variables:
     model_dir.mkdir(parents=True, exist_ok=True)
 
     print("="*70)
-    print("RITE-NOW Model Download Script")
+    print("PRISM Model Download Script")
     print("="*70)
     print(f"Model directory: {model_dir.absolute()}")
 

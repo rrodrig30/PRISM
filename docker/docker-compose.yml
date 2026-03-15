@@ -1,6 +1,6 @@
-# RITE-NOW Docker Compose Configuration
+# PRISM Docker Compose Configuration
 #
-# Orchestrates RITE-NOW application with GPU support, volume mounts,
+# Orchestrates PRISM application with GPU support, volume mounts,
 # health checks, and resource management.
 #
 # Usage:
@@ -12,7 +12,7 @@
 version: '3.8'
 
 services:
-  rite-now:
+  prism:
     # ========================================================================
     # Build configuration
     # ========================================================================
@@ -22,47 +22,47 @@ services:
       args:
         - BUILDKIT_INLINE_CACHE=1
 
-    image: rite-now:latest
-    container_name: rite_now
+    image: prism:latest
+    container_name: prism
 
     # ========================================================================
     # Network configuration
     # ========================================================================
     ports:
-      - "${RITE_NOW_PORT:-8080}:8080"
+      - "${PRISM_PORT:-8090}:8090"
 
-    hostname: rite-now
+    hostname: prism
 
     # ========================================================================
     # Environment variables
     # ========================================================================
     environment:
       # Server settings
-      - RITE_NOW_HOST=0.0.0.0
-      - RITE_NOW_PORT=8080
-      - RITE_NOW_LOG_LEVEL=${RITE_NOW_LOG_LEVEL:-INFO}
+      - PRISM_HOST=0.0.0.0
+      - PRISM_PORT=8090
+      - PRISM_LOG_LEVEL=${PRISM_LOG_LEVEL:-INFO}
 
       # Data paths
-      - RITE_NOW_DATA_DIR=/data
-      - RITE_NOW_MODEL_DIR=/data/models
-      - RITE_NOW_DICOM_ROOT_PATHS=/dicom
+      - PRISM_DATA_DIR=/data
+      - PRISM_MODEL_DIR=/data/models
+      - PRISM_DICOM_ROOT_PATHS=/dicom
 
       # GPU settings
-      - RITE_NOW_GPU_DEVICE=${RITE_NOW_GPU_DEVICE:-0}
-      - RITE_NOW_GPU_MEMORY_FRACTION=${RITE_NOW_GPU_MEMORY_FRACTION:-0.9}
-      - RITE_NOW_FORCE_CPU=${RITE_NOW_FORCE_CPU:-false}
+      - PRISM_GPU_DEVICE=${PRISM_GPU_DEVICE:-0}
+      - PRISM_GPU_MEMORY_FRACTION=${PRISM_GPU_MEMORY_FRACTION:-0.9}
+      - PRISM_FORCE_CPU=${PRISM_FORCE_CPU:-false}
 
       # Pipeline defaults
-      - RITE_NOW_DEFAULT_SPACING=${RITE_NOW_DEFAULT_SPACING:-1.0}
-      - RITE_NOW_INTERPOLATION_MODEL=rife
-      - RITE_NOW_SEGMENTATION_MODEL=totalsegmentator
+      - PRISM_DEFAULT_SPACING=${PRISM_DEFAULT_SPACING:-1.0}
+      - PRISM_INTERPOLATION_MODEL=rife
+      - PRISM_SEGMENTATION_MODEL=totalsegmentator
 
       # Performance tuning
-      - RITE_NOW_TASK_MAX_CONCURRENT=1
-      - RITE_NOW_TASK_TIMEOUT_SECONDS=3600
+      - PRISM_TASK_MAX_CONCURRENT=1
+      - PRISM_TASK_TIMEOUT_SECONDS=3600
 
       # Security (optional)
-      - RITE_NOW_AUTH_TOKEN=${RITE_NOW_AUTH_TOKEN:-}
+      - PRISM_AUTH_TOKEN=${PRISM_AUTH_TOKEN:-}
 
     # Load additional variables from .env file
     env_file:
@@ -73,17 +73,17 @@ services:
     # ========================================================================
     volumes:
       # Persistent data directory (studies, models, cache, metrics)
-      - rite-now-data:/data
+      - prism-data:/data
 
       # DICOM studies (read-only mount from host)
       # Customize path in .env or override here
-      - ${RITE_NOW_DICOM_HOST_PATH:-./dicom_studies}:/dicom:ro
+      - ${PRISM_DICOM_HOST_PATH:-./dicom_studies}:/dicom:ro
 
       # Optional: Mount custom configuration
       # - ./custom_config.yaml:/app/config.yaml:ro
 
       # Optional: Mount logs to host for easy access
-      - ${RITE_NOW_LOG_HOST_PATH:-./logs}:/data/logs
+      - ${PRISM_LOG_HOST_PATH:-./logs}:/data/logs
 
     # ========================================================================
     # GPU configuration
@@ -99,7 +99,7 @@ services:
           # GPU reservation (requires nvidia-docker)
           devices:
             - driver: nvidia
-              count: ${RITE_NOW_GPU_COUNT:-1}
+              count: ${PRISM_GPU_COUNT:-1}
               capabilities: [gpu, compute, utility]
 
           # Minimum resources
@@ -118,7 +118,7 @@ services:
     # Health check
     # ========================================================================
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -164,18 +164,18 @@ services:
 # Named volumes
 # ============================================================================
 volumes:
-  rite-now-data:
+  prism-data:
     driver: local
     driver_opts:
       type: none
       o: bind
-      device: ${RITE_NOW_DATA_HOST_PATH:-./data}
+      device: ${PRISM_DATA_HOST_PATH:-./data}
 
 # ============================================================================
 # Networks (optional, for multi-container setups)
 # ============================================================================
 # networks:
-#   rite-now-network:
+#   prism-network:
 #     driver: bridge
 
 # ============================================================================
@@ -186,7 +186,7 @@ volumes:
 #
 # nginx:
 #   image: nginx:alpine
-#   container_name: rite_now_proxy
+#   container_name: prism_proxy
 #   ports:
 #     - "80:80"
 #     - "443:443"
@@ -194,12 +194,12 @@ volumes:
 #     - ./nginx.conf:/etc/nginx/nginx.conf:ro
 #     - ./ssl:/etc/nginx/ssl:ro
 #   depends_on:
-#     - rite-now
+#     - prism
 #   restart: unless-stopped
 #
 # prometheus:
 #   image: prom/prometheus:latest
-#   container_name: rite_now_prometheus
+#   container_name: prism_prometheus
 #   ports:
 #     - "9090:9090"
 #   volumes:
@@ -212,7 +212,7 @@ volumes:
 #
 # grafana:
 #   image: grafana/grafana:latest
-#   container_name: rite_now_grafana
+#   container_name: prism_grafana
 #   ports:
 #     - "3000:3000"
 #   volumes:

@@ -476,17 +476,17 @@ def _import_real_editor():
     import tempfile
     from pathlib import Path
 
-    # Set data dir to temp to avoid PermissionError on /mnt/rite_now_data
-    if "RITE_NOW_DATA_DIR" not in os.environ:
-        os.environ["RITE_NOW_DATA_DIR"] = tempfile.mkdtemp(prefix="rite_now_test_")
+    # Set data dir to temp to avoid PermissionError on /mnt/prism_data
+    if "PRISM_DATA_DIR" not in os.environ:
+        os.environ["PRISM_DATA_DIR"] = tempfile.mkdtemp(prefix="prism_test_")
 
     project_root = str(Path(__file__).parent.parent)
 
     # Stub packages whose __init__.py import unavailable dependencies
     for pkg_name, rel_path in [
-        ("rite_now.db", "rite_now/db"),
-        ("rite_now.imaging", "rite_now/imaging"),
-        ("rite_now.utils", "rite_now/utils"),
+        ("prism.db", "prism/db"),
+        ("prism.imaging", "prism/imaging"),
+        ("prism.utils", "prism/utils"),
     ]:
         if pkg_name not in sys.modules:
             stub = types.ModuleType(pkg_name)
@@ -495,9 +495,9 @@ def _import_real_editor():
             sys.modules[pkg_name] = stub
 
     # Now import the specific modules we need
-    from rite_now.db.models import ROIFeatureVector  # noqa: F401
-    from rite_now.utils.gpu_manager import GPUManager  # noqa: F401
-    from rite_now.imaging.mask_editor import SmartMaskEditor
+    from prism.db.models import ROIFeatureVector  # noqa: F401
+    from prism.utils.gpu_manager import GPUManager  # noqa: F401
+    from prism.imaging.mask_editor import SmartMaskEditor
     return SmartMaskEditor
 
 

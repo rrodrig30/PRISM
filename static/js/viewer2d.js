@@ -1,5 +1,5 @@
 /**
- * viewer2d.js - Cornerstone.js 2D Slice Viewer for RITE-NOW
+ * viewer2d.js - Cornerstone.js 2D Slice Viewer for PRISM
  *
  * Handles 2D slice visualization with window/level adjustment, slice navigation,
  * overlay modes (subtraction, segmentation), and HU value display.
@@ -636,7 +636,7 @@ class Viewer2D {
    * @private
    */
   dispatchSliceChangeEvent() {
-    const event = new CustomEvent('rite-now:slicechange', {
+    const event = new CustomEvent('prism:slicechange', {
       detail: this.getCurrentSliceInfo(),
       bubbles: true
     });
@@ -653,7 +653,7 @@ class Viewer2D {
    * @private
    */
   dispatchHUEvent(hu, x, y) {
-    const event = new CustomEvent('rite-now:hu', {
+    const event = new CustomEvent('prism:hu', {
       detail: { hu, x, y },
       bubbles: true
     });
